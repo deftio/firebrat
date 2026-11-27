@@ -36,8 +36,8 @@ function shifted(msg, n) {
 
 const files = {
   '/index.html': ['web/index.html', 'text/html'],
-  '/thermal.js': ['web/thermal.js', 'application/javascript'],
-  '/logo.svg': ['site/brand/logo.svg', 'image/svg+xml'],
+  '/thermal.js': ['docs/thermal.js', 'application/javascript'],
+  '/img/logo.svg': ['docs/img/logo.svg', 'image/svg+xml'],
   '/bitwrench.js': ['docs/vendor/bitwrench.umd.min.js', 'application/javascript'],
 };
 

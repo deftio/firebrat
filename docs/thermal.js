@@ -1,4 +1,3 @@
-/* Copied from web/thermal.js by tools/build_site.js. Edit that file. */
 /* Firebrat page-side painter.
  *
  * The device owns the UI: it mounts the page over SSE (or over USB serial on
@@ -15,7 +14,9 @@
  * are bw_act_* buttons the device mounted; bw.actions publishes them locally
  * as act:<name>, handled here. The device ignores them.
  *
- * docs/thermal.js is a copy made by tools/build_site.js. Edit web/thermal.js.
+ * This file is used in three places with no copies: the GitHub Pages site
+ * loads it from docs/, and the firmware build (tools/embed_web.py) embeds it
+ * so the camera serves it as /thermal.js.
  */
 (function () {
   'use strict';

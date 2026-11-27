@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /* Render the website's PNG images with a headless browser:
  *   docs/img/web-ui.png          the camera's web UI (from tools/fixtures/ui-capture.txt)
- *   docs/img/og.png              1200x630 link-preview card
+ *   docs/img/og.png              1200x630 link-preview card (logo + docs/img/firebrat-hand.png)
  *   docs/img/apple-touch-icon.png
  *
  *   node tools/render_images.js
  *
  * Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium,
- * or NODE_PATH pointing at an existing install). Run tools/build_site.js afterwards
- * is not needed: the pages reference these files by name.
+ * or NODE_PATH pointing at an existing install). The pages reference these files by name.
  */
 'use strict';
 const { chromium } = require('playwright');
@@ -19,7 +18,10 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const IMG = path.join(ROOT, 'docs/img');
 const PORT = 18432;
-const logo = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ROOT, 'site/brand/logo.svg')).toString('base64');
+// The hero photo: a snapshot from the web app (docs/img/firebrat-hand.png, 640x544:
+// the thermal image is the top 640x480).
+const hand = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'docs/img/firebrat-hand.png')).toString('base64');
+const logo = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ROOT, 'docs/img/logo.svg')).toString('base64');
 
 (async () => {
   const mock = spawn(process.execPath, [path.join(__dirname, 'mock_device.js'),
@@ -42,21 +44,16 @@ const logo = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(ROOT, 'sit
       <div style="position:absolute;left:72px;top:96px;width:520px">
         <img src="${logo}" width="132" height="132">
         <div style="font-size:88px;font-weight:850;letter-spacing:-.03em;margin-top:18px">Firebrat</div>
-        <div style="font-size:34px;line-height:1.25;margin-top:10px;color:#cfccd0">Open-source thermal camera.<br>See heat on a screen, over WiFi or USB.</div>
+        <div style="font-size:34px;line-height:1.25;margin-top:10px;color:#cfccd0">Open-source thermal camera.<br>On its screen, or over WiFi, USB or Bluetooth.</div>
         <div style="margin-top:26px;font-size:22px;color:#a3a1a6">MLX90640 · ESP32-S3 · LilyGO T-Display-S3</div>
       </div>
       <div style="position:absolute;right:64px;top:95px;width:520px;height:440px;padding:14px;border-radius:24px;background:#14161c;
         box-shadow:0 30px 90px -20px rgba(236,95,31,.55);border:1px solid rgba(255,255,255,.10)">
-        <canvas id="c" width="320" height="240" style="width:520px;height:390px;border-radius:14px;display:block"></canvas>
+        <div style="width:520px;height:390px;border-radius:14px;overflow:hidden;background:url(${hand}) 0 0 / 520px auto no-repeat"></div>
         <div style="height:10px;margin-top:12px;border-radius:5px;background:linear-gradient(90deg,#000010,#2c0a6b,#7a0f8a,#c22a5a,#ec5f1f,#fba40a,#fde16b,#fff)"></div>
       </div></body></html>`);
-    await og.addScriptTag({ path: path.join(ROOT, 'docs/vendor/bitwrench.umd.min.js') });
-    await og.addScriptTag({ path: path.join(ROOT, 'web/thermal.js') });
-    const demo = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/demo-frames.json'), 'utf8'));
-    const f = demo.frames[Math.floor(demo.frames.length / 2)];
-    await og.evaluate(([w, h, fr]) => Firebrat.paint(document.getElementById('c'),
-      { w, h, lo: fr.lo, hi: fr.hi, px: fr.px, pal: 'iron', interp: 'bicubic' }), [demo.w, demo.h, f]);
-    await og.waitForTimeout(200);
+    await og.waitForTimeout(300);
+
     await og.screenshot({ path: path.join(IMG, 'og.png') });
 
     // 3. Apple touch icon.

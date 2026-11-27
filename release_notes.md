@@ -17,6 +17,11 @@ First version.
 - Bluetooth live view: the camera streams its UI over BLE notifications (compact 8-bit frames, about 10 fps,
   ~17 KB/s); docs/camera.html connects over USB or Bluetooth. The camera is always discoverable; WiFi
   credential writes stay limited to the setup window.
+- Console rebuilt on xelp 0.3.5 (github.com/deftio/xelp): one command table, two instances, USB serial and
+  Bluetooth (Nordic UART Service, works with any BLE terminal app). Line editing, history, generated help, quoted
+  arguments. Over Bluetooth, commands that could lock the owner out need the setup window.
+- Docs page (docs/docs.html) renders README.md with quikdown.js 1.3.3 (vendored), so the README is the single
+  source of truth for the documentation.
 - Snapshots and recordings: web app Snapshot (composed PNG with scale and readouts), CSV, Record video
   (WebM/MP4 via MediaRecorder) and Record data (raw frames, `firebrat-frames` JSON). Console `snap` prints
   a SNAP:{json} line. Host CLI `tools/firebrat.py` (snap, record, render, cmd): PNG/CSV/JSON on the computer,
@@ -28,7 +33,8 @@ First version.
 - Three builds: `t-display-s3` (screen), `t-display-s3-headless`, and `esp32s3-headless` (any ESP32-S3).
 - USB camera: `stream on` sends the web UI over the serial port; `docs/camera.html` shows it with
   Web Serial, so no WiFi is needed.
-- GitHub Pages site generated from `site/` by `tools/build_site.js`: pre-rendered with bitwrench, with a
+- GitHub Pages site in `docs/`, no build step: hand-written HTML with the text in the markup, bitwrench.js for
+  theme, styles (`bw.css` data) and the live parts; a
   live demo replaying real frames, interpolation and palette comparisons, SEO metadata (description,
   canonical, Open Graph, Twitter, JSON-LD), sitemap, web manifest, 404 page and llms.txt.
 - AGENTS.md for coding agents; llms.txt summary.

@@ -1,264 +1,344 @@
-// USB serial console. Plug in, open a terminal at 115200, type `help`.
+// Firebrat console, built on xelp (github.com/deftio/xelp): two independent
+// instances share one command table.
+//
+//   USB     the board's USB serial port, 115200. Also carries the live UI for
+//           the GitHub Pages camera page (`stream on`, lines prefixed "UI:").
+//   BLE     the Nordic UART Service, for any Bluetooth terminal app. Echo is
+//           off (terminal apps show what you send). Commands that change WiFi,
+//           the hostname, pins, the setup window or reboot only work while the
+//           Bluetooth setup window is open.
+//
+// `act {json}` lines (button presses from the camera page) are not commands:
+// they reach netHandleAction() through xelp's default handler, raw.
 #include "cli.h"
 #include <Arduino.h>
 #include <WiFi.h>
+#include <XelpArduino.h>
 #include "config.h"
 #include "display.h"
 #include "net.h"
 #include "settings.h"
 #include "thermal.h"
 
-static String line;
-static bool streaming = false;   // USB viewer (docs/camera.html) attached
+static XelpCLI cliUsb, cliBle;
+
+static bool streaming = false;   // USB live UI attached (camera page)
 static UiFeed usbFeed;
-static const int MAX_ARGS = 6;
 
-static void help() {
-  Serial.println(F(
-      "Firebrat console\n"
-      "  status                      show WiFi, web, BLE and sensor state\n"
-      "  wifi <ssid> [password]      save WiFi and connect (quote names with spaces)\n"
-      "  wifi scan                   list nearby networks\n"
-      "  wifi forget                 erase saved WiFi\n"
-      "  name <hostname>             mDNS name (default firebrat -> firebrat.local)\n"
-      "  palette [name]              iron | rainbow | gray | hot | arctic\n"
-      "  interp [name]               nearest | bilinear | bicubic\n"
-      "  denoise on | off | auto     temporal filter; auto = tuning per frame rate (default)\n"
-      "  blend <0.05-1>              denoise: weight of each new frame (manual tuning)\n"
-      "  motion <C>                  denoise: changes above this are motion, shown at once\n"
-      "  chess on | off              remove the sensor's chess-pattern offset (default on)\n"
-      "  median off | cross | 3x3    spatial median on the 32x24 image (default off)\n"
-      "  rate [fps]                  full frames per second: 1 | 2 | 4 | 8 | 16 (8+ use 1 MHz I2C)\n"
-      "  range auto | <lo> <hi>      colour range in C\n"
-      "  flip h | v                  mirror the image\n"
-      "  snap [csv]                  one snapshot: SNAP:{json} line (or the CSV grid); see tools/firebrat.py\n"
-      "  frame                       print the current 32x24 frame as CSV (C)\n"
-      "  ui                          print the bwserve messages the web UI receives\n"
-      "  i2c scan | i2c <sda> <scl>  scan the bus, or set the MLX90640 pins and reboot\n"
-      "  ble on | off                open or close the BLE setup window (5 min)\n"
-      "  stream on | off             send the web UI over this serial port (used by the\n"
-      "                              GitHub Pages camera page; Web Serial)\n"
-      "  reboot"));
-}
+static void usbOut(char c) { Serial.write(c); }
+static void usbBksp() { Serial.print("\b \b"); }
+static void bleOut(char c) { bleCliPut(c); }
 
-// Split on spaces, honouring "double quotes" so SSIDs and passwords can hold spaces.
-static int tokenize(String& s, String* out) {
-  int n = 0;
-  size_t i = 0;
-  while (i < s.length() && n < MAX_ARGS) {
-    while (i < s.length() && s[i] == ' ') i++;
-    if (i >= s.length()) break;
-    String tok;
-    if (s[i] == '"') {
-      i++;
-      while (i < s.length() && s[i] != '"') tok += s[i++];
-      i++;
-    } else {
-      while (i < s.length() && s[i] != ' ') tok += s[i++];
-    }
-    out[n++] = tok;
+// Print adapter, so status/scan/dump helpers that take a Print& write through
+// whichever xelp instance ran the command.
+class CliPrint : public Print {
+ public:
+  explicit CliPrint(XelpCLI& c) : con(c) {}
+  size_t write(uint8_t b) override {
+    if (b == '\n') XelpPutc(con.raw(), '\r');
+    XelpPutc(con.raw(), (char)b);
+    return 1;
   }
-  return n;
+  XelpCLI& con;   // not `cli`: Arduino defines a cli() macro
+};
+static CliPrint usbPrint(cliUsb), blePrint(cliBle);
+static Print& out(XelpCLI& c) { return &c == &cliBle ? (Print&)blePrint : (Print&)usbPrint; }
+
+// Over Bluetooth, anything that could lock the owner out needs the setup window.
+static bool locked(XelpCLI& c) {
+  if (&c != &cliBle || bleSetupOpen()) return false;
+  out(c).println("locked over Bluetooth: open the setup window first (long-press KEY on the camera)");
+  return true;
 }
 
-static void cmdWifi(String* a, int n) {
-  if (n < 2) { netPrintStatus(Serial); return; }
-  if (a[1] == "forget" && n == 2) { netForget(); Serial.println("WiFi credentials erased."); return; }
-  if (a[1] == "scan" && n == 2) {
-    Serial.println("Scanning...");
-    int c = WiFi.scanNetworks();
-    for (int i = 0; i < c; i++)
-      Serial.printf("  %-32s %4d dBm %s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i),
-                    WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "");
+static bool is(const char* a, const char* b) { return strcasecmp(a, b) == 0; }
+static void changed() { settingsSave(); netSettingsChanged(); }
+
+// ---------------- commands (XelpCLI easy API: argv[0] is the command) ----------------
+
+static void cmdHelp(XelpCLI& c, int, const char**) { c.help(); }
+
+static void cmdStatus(XelpCLI& c, int, const char**) { netPrintStatus(out(c)); }
+
+static void cmdWifi(XelpCLI& c, int argc, const char** argv) {
+  Print& o = out(c);
+  if (argc < 2) { netPrintStatus(o); return; }
+  if (argc == 2 && is(argv[1], "scan")) {
+    o.println("Scanning...");
+    int n = WiFi.scanNetworks();
+    for (int i = 0; i < n; i++)
+      o.printf("  %-32s %4d dBm %s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i),
+               WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "");
     WiFi.scanDelete();
-    if (c <= 0) Serial.println("  (none)");
+    if (n <= 0) o.println("  (none)");
     return;
   }
-  String pass = n >= 3 ? a[2] : String("");
-  netConnect(a[1], pass);
-  Serial.println("Saved. Type `status` to watch it connect.");
+  if (locked(c)) return;
+  if (argc == 2 && is(argv[1], "forget")) { netForget(); o.println("WiFi credentials erased."); return; }
+  netConnect(argv[1], argc >= 3 ? argv[2] : "");
+  o.println("Saved. Type `status` to watch it connect.");
 }
 
-static void cmdFrame() {
+static void cmdName(XelpCLI& c, int argc, const char** argv) {
+  if (argc != 2) { out(c).printf("name: %s (http://%s.local/)\n", settings.hostname.c_str(), settings.hostname.c_str()); return; }
+  if (locked(c)) return;
+  settings.hostname = argv[1];
+  settingsSaveWifi();
+  out(c).println("Saved. Reboot to apply the new mDNS name.");
+}
+
+static void cmdPalette(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) {
+    int i = paletteIndex(argv[1]);
+    if (i < 0) { out(c).println("use iron, rainbow, gray, hot or arctic"); return; }
+    settings.palette = i;
+    displayInvalidatePalette();
+    changed();
+  }
+  out(c).printf("palette: %s\n", PALETTES[settings.palette % PALETTE_COUNT].name);
+}
+
+static void cmdInterp(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) {
+    int i = interpIndex(argv[1]);
+    if (i < 0) { out(c).println("use nearest, bilinear or bicubic"); return; }
+    settings.interp = i;
+    changed();
+  }
+  out(c).printf("interp: %s\n", INTERP_NAMES[settings.interp % 3]);
+}
+
+static void printQuality(XelpCLI& c) {
+  DenoiseTuning tu = thermalTuning();
+  out(c).printf("denoise %s (%s: blend %.2f, motion %.1f C)  chess %s  median %s\n",
+                settings.denoise ? "on" : "off", settings.dnAuto ? "auto" : "manual", tu.alpha, tu.follow,
+                settings.dechess ? "on" : "off", MEDIAN_NAMES[settings.median % 3]);
+}
+
+static void toManual() {
+  DenoiseTuning tu = thermalTuning();
+  settings.dnAlpha = tu.alpha;
+  settings.dnFollow = tu.follow;
+  settings.dnAuto = false;
+}
+
+static void cmdDenoise(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) {
+    if (is(argv[1], "auto")) { settings.dnAuto = true; settings.denoise = true; }
+    else if (is(argv[1], "on") || is(argv[1], "off")) settings.denoise = is(argv[1], "on");
+    else { out(c).println("denoise on | off | auto"); return; }
+    changed();
+  }
+  printQuality(c);
+}
+
+static void cmdBlend(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) { toManual(); settings.dnAlpha = constrain((float)atof(argv[1]), 0.05f, 1.0f); changed(); }
+  printQuality(c);
+}
+
+static void cmdMotion(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) { toManual(); settings.dnFollow = constrain((float)atof(argv[1]), 0.3f, 10.0f); changed(); }
+  printQuality(c);
+}
+
+static void cmdChess(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) { settings.dechess = is(argv[1], "on"); changed(); }
+  printQuality(c);
+}
+
+static void cmdMedian(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) {
+    int i = medianIndex(argv[1]);
+    if (i < 0) { out(c).println("use off, cross or 3x3"); return; }
+    settings.median = i;
+    changed();
+  }
+  printQuality(c);
+}
+
+static void cmdRate(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2) {
+    int i = rateIdxFromHz((float)atof(argv[1]) * 2);   // the sensor's sub-page rate is twice the frame rate
+    if (i < 0) { out(c).println("use 1, 2, 4, 8 or 16"); return; }
+    settings.rateIdx = i;
+    thermalApplyRate();
+    changed();
+  }
+  out(c).printf("rate: %g frames/s\n", rateHz(settings.rateIdx) / 2);
+}
+
+static void cmdRange(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2 && is(argv[1], "auto")) settings.rangeAuto = true;
+  else if (argc == 3) {
+    settings.rangeLo = atof(argv[1]);
+    settings.rangeHi = atof(argv[2]);
+    settings.rangeAuto = false;
+  } else if (argc != 1) { out(c).println("range auto | range <lo> <hi>"); return; }
+  if (argc > 1) changed();
+  if (settings.rangeAuto) out(c).println("range: auto");
+  else out(c).printf("range: %.1f .. %.1f C\n", settings.rangeLo, settings.rangeHi);
+}
+
+static void cmdFlip(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2 && is(argv[1], "h")) settings.flipH = !settings.flipH;
+  else if (argc == 2 && is(argv[1], "v")) settings.flipV = !settings.flipV;
+  if (argc == 2) changed();
+  out(c).printf("flip h=%d v=%d\n", settings.flipH, settings.flipV);
+}
+
+static void printGrid(Print& o, const ThermalFrame& f) {
+  for (int y = 0; y < MLX_H; y++) {
+    for (int x = 0; x < MLX_W; x++) o.printf(x ? ",%.2f" : "%.2f", f.t[y * MLX_W + x]);
+    o.println();
+  }
+}
+
+static void cmdFrame(XelpCLI& c, int, const char**) {
   static ThermalFrame f;
   thermalCopy(f, 0xFFFFFFFF);
-  if (f.seq == 0) { Serial.println("no frame yet"); return; }
-  for (int y = 0; y < MLX_H; y++) {
-    for (int x = 0; x < MLX_W; x++) Serial.printf(x ? ",%.2f" : "%.2f", f.t[y * MLX_W + x]);
-    Serial.println();
-  }
+  if (f.seq == 0) { out(c).println("no frame yet"); return; }
+  printGrid(out(c), f);
 }
 
 // `snap`: one machine-readable line with everything needed to rebuild the
 // picture on a computer (tools/firebrat.py makes PNG/CSV/JSON from it).
-static void cmdSnap(bool csv) {
+static void cmdSnap(XelpCLI& c, int argc, const char** argv) {
   static ThermalFrame f;
+  Print& o = out(c);
   thermalCopy(f, 0xFFFFFFFF);
-  if (f.seq == 0) { Serial.println("SNAP:{\"error\":\"no frame yet\"}"); return; }
-  if (csv) { cmdFrame(); return; }
+  if (f.seq == 0) { o.println("SNAP:{\"error\":\"no frame yet\"}"); return; }
+  if (argc == 2 && is(argv[1], "csv")) { printGrid(o, f); return; }
   DenoiseTuning tu = thermalTuning();
-  Serial.printf("SNAP:{\"w\":%d,\"h\":%d,\"seq\":%lu,\"ms\":%lu,\"fps\":%.2f,\"pal\":\"%s\",\"interp\":\"%s\","
-                "\"lo\":%.2f,\"hi\":%.2f,\"min\":%.2f,\"max\":%.2f,\"center\":%.2f,"
-                "\"denoise\":%s,\"blend\":%.2f,\"motion\":%.2f,\"chess\":%s,\"median\":\"%s\",\"t\":[",
-                MLX_W, MLX_H, (unsigned long)f.seq, (unsigned long)f.ms, f.fps, PALETTES[settings.palette % PALETTE_COUNT].name,
-                INTERP_NAMES[settings.interp % 3], f.lo, f.hi, f.tmin, f.tmax, f.tcenter,
-                settings.denoise ? "true" : "false", tu.alpha, tu.follow, settings.dechess ? "true" : "false",
-                MEDIAN_NAMES[settings.median % 3]);
-  for (int i = 0; i < MLX_PIXELS; i++) Serial.printf(i ? ",%.2f" : "%.2f", f.t[i]);
-  Serial.println("]}");
+  o.printf("SNAP:{\"w\":%d,\"h\":%d,\"seq\":%lu,\"ms\":%lu,\"fps\":%.2f,\"pal\":\"%s\",\"interp\":\"%s\","
+           "\"lo\":%.2f,\"hi\":%.2f,\"min\":%.2f,\"max\":%.2f,\"center\":%.2f,"
+           "\"denoise\":%s,\"blend\":%.2f,\"motion\":%.2f,\"chess\":%s,\"median\":\"%s\",\"t\":[",
+           MLX_W, MLX_H, (unsigned long)f.seq, (unsigned long)f.ms, f.fps, PALETTES[settings.palette % PALETTE_COUNT].name,
+           INTERP_NAMES[settings.interp % 3], f.lo, f.hi, f.tmin, f.tmax, f.tcenter,
+           settings.denoise ? "true" : "false", tu.alpha, tu.follow, settings.dechess ? "true" : "false",
+           MEDIAN_NAMES[settings.median % 3]);
+  for (int i = 0; i < MLX_PIXELS; i++) o.printf(i ? ",%.2f" : "%.2f", f.t[i]);
+  o.println("]}");
 }
 
-static void run(String& s) {
-  // `act <json>` carries a bw.actions post-back from the USB camera page.
-  // JSON has quotes and may have spaces, so it skips the tokenizer.
-  if (s.startsWith("act ")) {
-    netHandleAction(s.c_str() + 4);
-    return;
+static void cmdUi(XelpCLI& c, int, const char**) { netDumpUi(out(c)); }
+
+static void cmdI2c(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 3) {
+    if (locked(c)) return;
+    settings.sda = atoi(argv[1]);
+    settings.scl = atoi(argv[2]);
+    settingsSave();
+    out(c).println("Saved. Rebooting...");
+    delay(200);
+    ESP.restart();
   }
-  String a[MAX_ARGS];
-  int n = tokenize(s, a);
-  if (!n) return;
-  String c = a[0];
-  c.toLowerCase();
-
-  if (c == "help" || c == "?") help();
-  else if (c == "status") netPrintStatus(Serial);
-  else if (c == "wifi") cmdWifi(a, n);
-  else if (c == "name" && n == 2) {
-    settings.hostname = a[1];
-    settingsSaveWifi();
-    Serial.println("Saved. Reboot to apply the new mDNS name.");
-  } else if (c == "palette") {
-    if (n == 2) {
-      int i = paletteIndex(a[1].c_str());
-      if (i < 0) { Serial.println("unknown palette"); return; }
-      settings.palette = i;
-      settingsSave();
-      displayInvalidatePalette();
-      netSettingsChanged();
-    }
-    Serial.printf("palette: %s\n", PALETTES[settings.palette].name);
-  } else if (c == "interp") {
-    if (n == 2) {
-      int i = interpIndex(a[1].c_str());
-      if (i < 0) { Serial.println("use nearest, bilinear or bicubic"); return; }
-      settings.interp = i;
-      settingsSave();
-      netSettingsChanged();
-    }
-    Serial.printf("interp: %s\n", INTERP_NAMES[settings.interp % 3]);
-  } else if (c == "denoise" || c == "blend" || c == "motion" || c == "chess" || c == "median") {
-    if (n == 2) {
-      if (c == "denoise" && a[1] == "auto") settings.dnAuto = true, settings.denoise = true;
-      else if (c == "denoise") settings.denoise = a[1] == "on";
-      else if (c == "chess") settings.dechess = a[1] == "on";
-      else if (c == "median") {
-        int i = medianIndex(a[1].c_str());
-        if (i < 0) { Serial.println("use off, cross or 3x3"); return; }
-        settings.median = i;
-      } else {
-        DenoiseTuning tu = thermalTuning();
-        settings.dnAlpha = tu.alpha;
-        settings.dnFollow = tu.follow;
-        settings.dnAuto = false;
-        if (c == "blend") settings.dnAlpha = constrain(a[1].toFloat(), 0.05f, 1.0f);
-        else settings.dnFollow = constrain(a[1].toFloat(), 0.3f, 10.0f);
-      }
-      settingsSave();
-      netSettingsChanged();
-    }
-    DenoiseTuning tu = thermalTuning();
-    Serial.printf("denoise %s (%s: blend %.2f, motion %.1f C)  chess %s  median %s\n",
-                  settings.denoise ? "on" : "off", settings.dnAuto ? "auto" : "manual", tu.alpha, tu.follow,
-                  settings.dechess ? "on" : "off", MEDIAN_NAMES[settings.median % 3]);
-  } else if (c == "stream" && n == 2) {
-    streaming = a[1] == "on";
-    if (streaming) {
-      // A fresh viewer: send the whole page, then frames from now on.
-      std::vector<std::string> msgs;
-      netPageMessages(msgs);
-      for (auto& m : msgs) Serial.printf("UI:%s\n", m.c_str());
-      usbFeed = UiFeed();
-    }
-  } else if (c == "rate") {
-    if (n == 2) {
-      int i = rateIdxFromHz(a[1].toFloat() * 2);   // sub-page rate is twice the frame rate
-      if (i < 0) { Serial.println("use 1, 2, 4, 8 or 16"); return; }
-      settings.rateIdx = i;
-      settingsSave();
-      thermalApplyRate();
-      netSettingsChanged();
-    }
-    Serial.printf("rate: %g frames/s\n", rateHz(settings.rateIdx) / 2);
-  } else if (c == "range") {
-    if (n == 2 && a[1] == "auto") settings.rangeAuto = true;
-    else if (n == 3) {
-      settings.rangeLo = a[1].toFloat();
-      settings.rangeHi = a[2].toFloat();
-      settings.rangeAuto = false;
-    } else { Serial.println("range auto | range <lo> <hi>"); return; }
-    settingsSave();
-    netSettingsChanged();
-    Serial.println("ok");
-  } else if (c == "flip" && n == 2) {
-    if (a[1] == "h") settings.flipH = !settings.flipH;
-    else if (a[1] == "v") settings.flipV = !settings.flipV;
-    settingsSave();
-    netSettingsChanged();
-    Serial.printf("flip h=%d v=%d\n", settings.flipH, settings.flipV);
-  } else if (c == "frame") cmdFrame();
-  else if (c == "snap") cmdSnap(n == 2 && a[1] == "csv");
-  else if (c == "ui") netDumpUi(Serial);
-  else if (c == "i2c") {
-    if (n == 3) {
-      settings.sda = a[1].toInt();
-      settings.scl = a[2].toInt();
-      settingsSave();
-      Serial.println("Saved. Rebooting...");
-      delay(200);
-      ESP.restart();
-    } else thermalI2cScan(Serial);
-  } else if (c == "ble" && n == 2) {
-    if (a[1] == "on") { bleOpenWindow(BLE_MANUAL_WINDOW_MS); Serial.printf("BLE setup open as %s\n", bleName().c_str()); }
-    else { bleClose(); Serial.println("BLE setup window closed (stays open while WiFi is down)"); }
-  } else if (c == "reboot") ESP.restart();
-  else Serial.println("unknown command; type `help`");
+  thermalI2cScan(out(c));
 }
 
-void cliBegin() { line.reserve(128); }
+static void cmdBle(XelpCLI& c, int argc, const char** argv) {
+  if (argc == 2 && !locked(c)) {
+    if (is(argv[1], "on")) bleOpenWindow(BLE_MANUAL_WINDOW_MS);
+    else bleClose();
+  }
+  out(c).printf("Bluetooth %s; WiFi setup window %s\n", bleName().c_str(),
+                bleSetupOpen() ? "open" : "closed (it stays open while WiFi is down)");
+}
+
+static void setStreaming(bool on) {
+  streaming = on;
+  // While the live UI streams, the console stays quiet so every UI: line is whole.
+  XELP_SET_ECHO(*cliUsb.raw(), on ? XELP_ECHO_OFF : XELP_ECHO_NORMAL);
+  XELP_SET_OUT_ENABLE(*cliUsb.raw(), on ? 0 : 1);
+  if (on) {
+    std::vector<std::string> msgs;
+    netPageMessages(msgs);
+    for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
+    usbFeed = UiFeed();
+  }
+}
+
+static void cmdStream(XelpCLI& c, int argc, const char** argv) {
+  if (&c != &cliUsb) { out(c).println("stream is USB only; the camera page uses its own Bluetooth stream"); return; }
+  if (argc == 2) setStreaming(is(argv[1], "on"));
+}
+
+static void cmdReboot(XelpCLI& c, int, const char**) {
+  if (locked(c)) return;
+  ESP.restart();
+}
+
+// Not a command table entry: anything xelp does not know arrives here raw.
+// `act {json}` is a button press from the camera page (bw.actions).
+static XELPRESULT unknownLine(XELP* ths, const char* args, int len) {
+  while (len > 0 && (*args == ' ' || *args == '\t')) { args++; len--; }
+  if (len > 4 && strncmp(args, "act ", 4) == 0) {
+    char body[XELP_CMDBUFSZ + 1];
+    int n = len - 4 < XELP_CMDBUFSZ ? len - 4 : XELP_CMDBUFSZ;
+    memcpy(body, args + 4, n);
+    body[n] = '\0';
+    netHandleAction(body);
+    return XELP_S_OK;
+  }
+  if (len > 0) XelpOut(ths, "unknown command; type help\r\n", 0);
+  return XELP_S_OK;
+}
+
+static void registerCommands(XelpCLI& c) {
+  // commands() returns false if the table is full (XELP_MAX_CLI_CMDS, set in include/xelp_ovr.h).
+  bool ok = c.commands({
+      {"help", "list commands", cmdHelp},
+      {"status", "WiFi, web, Bluetooth and sensor state", cmdStatus},
+      {"wifi", "<ssid> [password] | scan | forget", cmdWifi},
+      {"name", "[hostname]  mDNS name (firebrat -> firebrat.local)", cmdName},
+      {"palette", "[iron|rainbow|gray|hot|arctic]", cmdPalette},
+      {"interp", "[nearest|bilinear|bicubic]", cmdInterp},
+      {"denoise", "[on|off|auto]  temporal filter (auto: tuned per frame rate)", cmdDenoise},
+      {"blend", "<0.05-1>  denoise weight of each new frame (manual)", cmdBlend},
+      {"motion", "<C>  changes above this show at once (manual)", cmdMotion},
+      {"chess", "[on|off]  remove the chess-pattern offset", cmdChess},
+      {"median", "[off|cross|3x3]  spatial median", cmdMedian},
+      {"rate", "[1|2|4|8|16]  full frames per second", cmdRate},
+      {"range", "auto | <lo> <hi>  colour range in C", cmdRange},
+      {"flip", "h | v  mirror the image", cmdFlip},
+      {"snap", "[csv]  one snapshot: SNAP:{json} (see tools/firebrat.py)", cmdSnap},
+      {"frame", "current 32x24 frame as CSV (C)", cmdFrame},
+      {"ui", "print the UI messages a browser receives", cmdUi},
+      {"i2c", "scan | <sda> <scl>  sensor pins (saves, reboots)", cmdI2c},
+      {"ble", "[on|off]  Bluetooth WiFi-setup window (5 min)", cmdBle},
+      {"stream", "on | off  live UI over USB (camera page)", cmdStream},
+      {"reboot", "restart the camera", cmdReboot},
+  });
+  if (!ok) Serial.println("console: command table full; raise XELP_MAX_CLI_CMDS in include/xelp_ovr.h");
+  c.setDefaultCommandHandler(&unknownLine);
+}
+
+void cliBegin() {
+  cliUsb.begin(FB_NAME " " FB_VERSION " console (xelp). Type help.\r\n", &usbOut);
+  cliUsb.setBackspace(&usbBksp);
+  cliUsb.setPrompt("firebrat> ");
+  registerCommands(cliUsb);
+
+  cliBle.begin(FB_NAME " " FB_VERSION " Bluetooth console (xelp). Type help.\r\n", &bleOut);
+  cliBle.setPrompt("firebrat> ");
+  XELP_SET_ECHO(*cliBle.raw(), XELP_ECHO_OFF);   // terminal apps show what you send
+  registerCommands(cliBle);
+}
 
 static void streamTick() {
   if (!streaming) return;
-  if (!Serial) { streaming = false; return; }   // host closed the port
+  if (!Serial) { setStreaming(false); return; }   // host closed the port
   static std::vector<std::string> msgs;
   msgs.clear();
   netFeed(usbFeed, msgs);
-  for (auto& m : msgs) {
-    Serial.print("UI:");
-    Serial.println(m.c_str());
-  }
+  for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
 }
 
 void cliLoop() {
-  while (Serial.available()) {
-    char ch = Serial.read();
-    if (ch == '\r' || ch == '\n') {
-      if (line.length()) {
-        if (!streaming) Serial.println();
-        String cmd = line;
-        line = "";
-        run(cmd);
-        if (!streaming) Serial.print("> ");
-      }
-    } else if (ch == 8 || ch == 127) {
-      if (line.length()) {
-        line.remove(line.length() - 1);
-        if (!streaming) Serial.print("\b \b");
-      }
-    } else if (line.length() < 1000) {
-      line += ch;
-      if (!streaming) Serial.print(ch);   // no echo while streaming: keep UI: lines whole
-    }
-  }
+  cliUsb.poll(Serial);
+  char buf[64];
+  int n;
+  while ((n = bleCliRead(buf, sizeof buf)) > 0)
+    for (int i = 0; i < n; i++) cliBle.parseKey(buf[i]);
   streamTick();
 }

@@ -97,7 +97,7 @@ void netConnect(const String& ssid, const String& pass) {
 
 void netForget() {
   settingsClearWifi();
-  WiFi.disconnect(true);
+  WiFi.disconnect(false, true);   // drop the AP and its stored config, keep the radio on (BLE + scans still work)
   netState = NetState::Idle;
   bleNotifyStatus();
 }
@@ -255,7 +255,7 @@ static std::string infoTaco() {
 
 static std::string pageTaco() {
   std::string brand = bw::nest_attr("a", "'href':'./','class':'fb_brand'", bw::array({
-      bw::taco_attr("img", "'src':'logo.svg','alt':'','width':30,'height':30", ""),
+      bw::taco_attr("img", "'src':'img/logo.svg','alt':'','width':30,'height':30", ""),
       bw::taco("span", FB_NAME)}));
   std::string navbar = bw::nest("nav", "fb_topbar", bw::nest("div", "bw_bccl_container", brand));
 

@@ -10,7 +10,7 @@
   python3 tools/firebrat.py ports                       # list candidate serial ports
 
 The camera does the measuring; this script renders on the computer with the
-same palettes and interpolation as the camera (web/thermal.js), so a PNG made
+same palettes and interpolation as the camera (docs/thermal.js), so a PNG made
 here matches the screen. Recordings use the same JSON format as the web app's
 "Record data" button and the website demo.
 
@@ -37,7 +37,7 @@ except ImportError:  # pragma: no cover
 
 ESPRESSIF_VID = 0x303A
 
-# Keep in step with PALETTES in src/thermal.cpp and web/thermal.js.
+# Keep in step with PALETTES in src/thermal.cpp and docs/thermal.js.
 PALETTES = {
     "iron": [0x000010, 0x2C0A6B, 0x7A0F8A, 0xC22A5A, 0xEC5F1F, 0xFBA40A, 0xFDE16B, 0xFFFFFF],
     "rainbow": [0x200060, 0x0000FF, 0x00A0FF, 0x00FF80, 0xA0FF00, 0xFFD000, 0xFF4000, 0xFF0000],
@@ -234,8 +234,9 @@ def cmd_cmd(a):
     try:
         cam.send(a.command)
         for ln in cam.lines(a.wait):
-            if ln.strip() and ln.strip() != ">" and not ln.startswith("UI:"):
-                print(ln.lstrip("> "))
+            ln = re.sub(r"^(firebrat)?> ?", "", ln.strip())
+            if ln and ln != a.command and not ln.startswith("UI:"):
+                print(ln)
     finally:
         cam.close()
 

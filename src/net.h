@@ -37,5 +37,7 @@ void bleClose();
 bool bleIsAdvertising();
 bool bleIsStreaming();                // a live camera page is attached over Bluetooth
 bool bleSetupOpen();                  // WiFi credentials can be changed over Bluetooth now
+int bleCliRead(char* buf, int max);   // console bytes received over the Nordic UART Service
+void bleCliPut(char c);               // console output to the Bluetooth terminal
 const String& bleName();
 void bleNotifyStatus();               // push WiFi state to a connected setup page

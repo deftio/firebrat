@@ -1,23 +1,17 @@
-<p align="center">
-  <img src="docs/img/logo.svg" width="120" height="120" alt="Firebrat logo: a cartoon firebrat insect coloured like a heat map">
-</p>
+<img src="docs/img/logo.svg" width="96" height="96" alt="Firebrat logo: a cartoon firebrat insect coloured like a heat map">
 
-<h1 align="center">Firebrat</h1>
+# Firebrat
 
-<p align="center">
-  <b>An open-source thermal camera you can build in an afternoon.</b><br>
-  An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).<br>
-  Watch the heat map on its screen, in a browser over WiFi, or in a browser over USB.
-</p>
+**An open-source thermal camera you can build in an afternoon.**
+An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
+Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 
-<p align="center">
-  <a href="https://deftio.github.io/firebrat/">Website</a> ·
-  <a href="https://deftio.github.io/firebrat/camera.html">Live camera</a> ·
-  <a href="https://deftio.github.io/firebrat/setup.html">WiFi setup</a> ·
-  <a href="#quick-start">Quick start</a>
-</p>
+[Website](https://deftio.github.io/firebrat/) ·
+[Live camera](https://deftio.github.io/firebrat/camera.html) ·
+[WiFi setup](https://deftio.github.io/firebrat/setup.html) ·
+[Quick start](#quick-start)
 
-![The Firebrat web UI in dark mode: a live thermal image with palette, interpolation and view controls, and max, center and min temperatures](docs/img/web-ui.png)
+![A hand seen by Firebrat: fingers at about 36 °C against a 25 °C room, iron palette, bicubic, with the colour scale and max / min readouts](docs/img/firebrat-hand.png)
 
 ## What you get
 
@@ -90,6 +84,8 @@ Headless builds use the board's native USB port for the console.
 The side panel shows max, center and min temperatures, the colour range, the frame rate, the interpolation mode, and the WiFi address (or the Bluetooth name while setup is open).
 
 ### In a browser over WiFi
+
+![The Firebrat web app in dark mode: live thermal image, max / center / min, palette, interpolation, frame rate and image-quality controls](docs/img/web-ui.png)
 
 Open the address on the screen, or **http://firebrat.local/**. mDNS works on macOS, iOS, Linux and Windows 10+, but often not on Android.
 Every change made in one browser, or with the buttons, shows up everywhere straight away.
@@ -185,7 +181,15 @@ Frames recorded over Bluetooth carry `q`/`qlo`/`qhi` (8-bit steps between `qlo` 
 
 ## Console
 
-At 115200 baud on the USB port. Type `help` for this list.
+The console is [xelp](https://github.com/deftio/xelp), with line editing, history (up/down arrows) and `help`. It runs twice, with the same commands:
+
+| Where | How to connect |
+|-------|----------------|
+| USB | Any serial terminal at 115200 baud (`pio device monitor`, `screen`, the Arduino IDE) |
+| Bluetooth | Any BLE terminal app that speaks the Nordic UART Service (nRF Connect, Serial Bluetooth Terminal, Bluefruit Connect); pick `Firebrat-XXXX` |
+
+Over Bluetooth, commands that could lock you out (`wifi` changes, `name`, `i2c` pins, `ble`, `reboot`) only work while the setup window is open.
+Separate commands with `;` to run several at once: `rate 8; median 3x3; palette hot`.
 
 ```
 status                      WiFi, web, BLE and sensor state
@@ -242,18 +246,18 @@ Other endpoints: `GET /api/frame` returns the current frame as JSON in °C, and 
 
 ```
 src/        firmware: thermal (sensor + denoise), display (LCD), net (WiFi, web, UI), ble, cli, settings
-web/        served from flash: index.html (bootstrap) and thermal.js (frame painter)
-site/       website sources: pages (bitwrench TACO), styles (CSS as data), scripts, logo
-docs/       the generated website (GitHub Pages), with vendored bitwrench.js
+web/        index.html: the camera's bootstrap page (served from flash)
+docs/       the website (GitHub Pages), no build step: HTML pages, site.js, thermal.js (the frame painter,
+            also embedded in the firmware), images, vendored bitwrench.js
 lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
-tools/      firebrat.py (host CLI), embed_web.py, build_site.js, render_images.js, mock_device.js, fixtures/
+tools/      firebrat.py (host CLI), embed_web.py, render_images.js, mock_device.js, fixtures/
 ```
 
 ## Development
 
 | Task | Command |
 |------|---------|
-| Rebuild the website from `site/` | `node tools/build_site.js` |
+| Work on the website | Edit `docs/*.html` (no build step); preview with `python3 -m http.server` in `docs/`. The site's Docs page renders this README with [quikdown.js](https://github.com/deftio/quikdown), so keep its headings stable (they are anchor links) |
 | Re-render website images | `node tools/render_images.js` (needs Playwright) |
 | Snapshots, recordings, commands from a computer | `python3 tools/firebrat.py --help` |
 | Run the web app without hardware | `node tools/mock_device.js tools/fixtures/ui-capture.txt`, then open http://localhost:8080/ |

@@ -1,4 +1,4 @@
-"""PlatformIO pre-build step: gzip every file in web/ (plus the logo) into include/web_assets.h.
+"""PlatformIO pre-build step: gzip the files the camera serves into include/web_assets.h.
 
 The firmware serves each asset straight from flash with Content-Encoding: gzip,
 so there is no filesystem image to upload. Standard library only.
@@ -25,7 +25,9 @@ def ident(name):
 
 
 # Extra files served from flash, as (source relative to the project, URL name).
-EXTRA = [("site/brand/logo.svg", "logo.svg")]
+# web/ holds the device-only bootstrap page; the painter and the logo are the
+# website's own files in docs/, served by the camera under the same names.
+EXTRA = [("docs/thermal.js", "thermal.js"), ("docs/img/logo.svg", "img/logo.svg")]
 
 
 def build():

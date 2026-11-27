@@ -27,6 +27,12 @@
 #define CH_UI       "8f3c0007-5a1e-4c2b-9d7e-6a7b48e1c0de"   // notify: UI message stream
 #define CH_UI_CMD   "8f3c0008-5a1e-4c2b-9d7e-6a7b48e1c0de"   // write: stream on | stream off | act <json>
 
+// Console over Bluetooth: the standard Nordic UART Service, so any BLE
+// terminal app works (nRF Connect, Serial Bluetooth Terminal, Bluefruit).
+#define NUS_SVC     "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define NUS_RX      "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   // write: keystrokes / lines in
+#define NUS_TX      "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // notify: console output
+
 static BLEServer* srv;
 static BLECharacteristic *chStatus, *chNets, *chUi;
 static uint16_t connId = 0;
@@ -36,6 +42,9 @@ static portMUX_TYPE actMux = portMUX_INITIALIZER_UNLOCKED;
 static UiFeed bleFeed;
 static std::string outbuf;          // bytes waiting to be notified
 static size_t outpos = 0;
+static BLECharacteristic* nusTx;
+static std::string nusIn, nusOut;   // console in (from the phone) and out (to it)
+static portMUX_TYPE nusMux = portMUX_INITIALIZER_UNLOCKED;
 static String name;
 static bool advertising = false;
 static volatile bool central = false;
@@ -117,6 +126,39 @@ class UiCmdCb : public BLECharacteristicCallbacks {
 
 bool bleSetupOpen() { return windowOpen(); }
 
+class NusRxCb : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* c) override {
+    std::string v = c->getValue();
+    portENTER_CRITICAL(&nusMux);
+    if (nusIn.size() + v.size() < 2048) nusIn += v;
+    portEXIT_CRITICAL(&nusMux);
+  }
+};
+
+int bleCliRead(char* buf, int max) {
+  portENTER_CRITICAL(&nusMux);
+  int n = std::min((int)nusIn.size(), max);
+  if (n) { memcpy(buf, nusIn.data(), n); nusIn.erase(0, n); }
+  portEXIT_CRITICAL(&nusMux);
+  return n;
+}
+
+void bleCliPut(char c) {
+  if (central && nusOut.size() < 16384) nusOut += c;   // a long `snap` is ~5 KB
+}
+
+static void pumpConsole() {
+  if (!central) { nusOut.clear(); return; }
+  uint16_t mtu = srv->getPeerMTU(connId);
+  size_t chunk = mtu > 23 ? std::min<size_t>(mtu - 3, 509) : 20;
+  for (int k = 0; k < BLE_NOTIFY_PER_TICK && !nusOut.empty(); k++) {
+    size_t n = std::min(chunk, nusOut.size());
+    nusTx->setValue((uint8_t*)nusOut.data(), n);
+    nusTx->notify();
+    nusOut.erase(0, n);
+  }
+}
+
 void bleBegin() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
@@ -149,6 +191,15 @@ void bleBegin() {
                                                                    BLECharacteristic::PROPERTY_WRITE_NR);
   uc->setCallbacks(&ucb);
   svc->start();
+
+  BLEService* nus = srv->createService(BLEUUID(NUS_SVC), 10);
+  static NusRxCb nrx;
+  BLECharacteristic* rx = nus->createCharacteristic(NUS_RX, BLECharacteristic::PROPERTY_WRITE |
+                                                                BLECharacteristic::PROPERTY_WRITE_NR);
+  rx->setCallbacks(&nrx);
+  nusTx = nus->createCharacteristic(NUS_TX, BLECharacteristic::PROPERTY_NOTIFY);
+  nusTx->addDescriptor(new BLE2902());
+  nus->start();
 
   BLEAdvertising* adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SVC_UUID);
@@ -247,6 +298,7 @@ void bleLoop() {
   portEXIT_CRITICAL(&actMux);
   if (act.length()) netHandleAction(act.c_str());
   pumpStream();
+  pumpConsole();
 
   if (statusDirty) {
     statusDirty = false;
