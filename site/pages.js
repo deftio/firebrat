@@ -40,6 +40,7 @@ const ICONS = {
   bt: 'M7 7l10 10-5 5V2l5 5L7 17',
   layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  camera: 'M4 7h4l2-3h4l2 3h4v12H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   github: 'M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21'
 };
 const icon = (name, size) => ({ t: 'svg', a: { viewBox: '0 0 24 24', width: size || 18, height: size || 18, 'aria-hidden': 'true',
@@ -158,14 +159,15 @@ const home = {
     ] } },
 
     { t: 'main', a: { class: 'fb_main' }, c: [
-      card('ways', 'One camera, four views',
+      card('ways', 'One camera, four views, full toolkit',
         { t: 'div', a: { class: 'fb_grid3' }, c: [
           feature('screen', 'On the device', 'False-colour heat map on the 320×170 LCD with max, center and min, a colour scale and a crosshair.'),
           feature('wifi', 'Browser, over WiFi', 'The camera serves its own web app from flash. Phones and laptops on your network watch at once, in sync.'),
           feature('usb', 'Browser, over USB', 'Plug it into a computer and open the ', a('camera.html', 'live camera page'), '. No WiFi needed.'),
           feature('bt', 'Browser, over Bluetooth', 'Same page, wireless, no network: connect over Bluetooth from Chrome or Edge.'),
           feature('bolt', '16 fps, full frames', 'The display updates only on complete frames. 8 and 16 fps run the sensor bus at 1 MHz.'),
-          feature('layers', 'Clean images', 'Chess-pattern fix, motion-aware temporal filter and median, tunable live with sliders.')
+          feature('layers', 'Clean images', 'Chess-pattern fix, motion-aware temporal filter and median, tunable live with sliders.'),
+          feature('camera', 'Snapshots and recordings', 'PNG snapshots, CSV, video and raw-data recordings from the browser, or ', code('firebrat.py snap'), ' / ', code('record'), ' from a computer.')
         ] }),
 
       { t: 'div', a: { class: 'fb_grid2' }, c: [

@@ -17,6 +17,10 @@ First version.
 - Bluetooth live view: the camera streams its UI over BLE notifications (compact 8-bit frames, about 10 fps,
   ~17 KB/s); docs/camera.html connects over USB or Bluetooth. The camera is always discoverable; WiFi
   credential writes stay limited to the setup window.
+- Snapshots and recordings: web app Snapshot (composed PNG with scale and readouts), CSV, Record video
+  (WebM/MP4 via MediaRecorder) and Record data (raw frames, `firebrat-frames` JSON). Console `snap` prints
+  a SNAP:{json} line. Host CLI `tools/firebrat.py` (snap, record, render, cmd): PNG/CSV/JSON on the computer,
+  recording at 15.9 fps over USB with no dropped frames.
 - Website restyled to match the other deftio project sites (thin top bar, compact hero, install strip, cards),
   dark by default; .nojekyll so GitHub Pages serves the files as they are.
 - I2C bus recovery and retries at boot, so the sensor is found after a reset in the middle of a transfer.

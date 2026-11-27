@@ -27,7 +27,7 @@
 | **In a browser, over WiFi** | The camera serves its own web app. Open its address on any phone or laptop; several can watch at once, all in sync. |
 | **In a browser, over USB or Bluetooth** | No WiFi needed: open the [live camera page](https://deftio.github.io/firebrat/camera.html) in Chrome or Edge and connect over a USB cable or over Bluetooth. |
 
-Plus: five palettes, nearest / bilinear / bicubic interpolation, live-tunable denoising (chess-pattern fix, temporal filter, median), auto or held range, true full frames at up to 16 per second, and PNG and CSV snapshots.
+Plus: five palettes, nearest / bilinear / bicubic interpolation, live-tunable denoising (chess-pattern fix, temporal filter, median), auto or held range, true full frames at up to 16 per second, snapshots (PNG, CSV) and recordings (video, raw data), from the browser or the command line.
 WiFi is set up from the USB console or from your phone over Bluetooth.
 The screen is optional, and the firmware also runs on screenless ESP32-S3 boards.
 
@@ -149,6 +149,40 @@ Interpolation only changes the picture. Readouts, hover temperatures and CSV exp
 | + median cross (default) | 0.16 °C | 0.16 °C |
 | + median 3×3 instead | 0.10 °C | 0.14 °C |
 
+## Snapshots and recordings
+
+**In the web app** (WiFi, USB or Bluetooth), the buttons under the image:
+
+| Button | Saves |
+|--------|-------|
+| Snapshot | PNG of the image with its colour scale, range, max / min, palette, interpolation and time |
+| CSV | The 32×24 temperatures (°C) of the current frame |
+| ● Record video | WebM video of that composed view (MP4 in Safari); press again to stop and save |
+| ● Record data | Every frame's raw temperatures as JSON (`firebrat-frames` format); press again to stop and save |
+
+**From the command line**, with the camera on USB ([`tools/firebrat.py`](tools/firebrat.py); needs pyserial, which PlatformIO ships):
+
+```sh
+python3 tools/firebrat.py snap                          # firebrat-<time>.png + .json (all values and settings)
+python3 tools/firebrat.py snap -o hand.png --csv hand.csv --palette rainbow --interp nearest
+python3 tools/firebrat.py record --seconds 10           # firebrat-<time>.json, every frame (16 fps over USB)
+python3 tools/firebrat.py record --seconds 5 --png-dir frames/
+python3 tools/firebrat.py render rec.json --png-dir frames/   # PNGs from any recording, web or CLI
+python3 tools/firebrat.py cmd "rate 8"                  # any console command
+```
+
+The PNGs are rendered on the computer with the camera's own palettes and interpolation, so they match the screen.
+At the device console, `snap` prints one `SNAP:{json}` line with the frame and its settings; `snap csv` prints the grid.
+
+Recordings from the web app and from `firebrat.py` share one JSON format:
+
+```json
+{"format": "firebrat-frames", "version": 1, "w": 32, "h": 24, "fps": 15.9,
+ "frames": [{"ms": 0, "lo": 23.1, "hi": 29.6, "px": "<base64 int16 centi-degrees C, little-endian>"}, ...]}
+```
+
+Frames recorded over Bluetooth carry `q`/`qlo`/`qhi` (8-bit steps between `qlo` and `qhi`) instead of `px`.
+
 ## Console
 
 At 115200 baud on the USB port. Type `help` for this list.
@@ -168,6 +202,7 @@ median off | cross | 3x3
 rate [fps]                  1 | 2 | 4 | 8 | 16
 range auto | range <lo> <hi>
 flip h | flip v
+snap [csv]                  one snapshot: SNAP:{json} line (or the CSV grid)
 frame                       print the current 32x24 frame as CSV (degrees C)
 ui                          print the UI messages a browser receives
 i2c scan | i2c <sda> <scl>
@@ -211,7 +246,7 @@ web/        served from flash: index.html (bootstrap) and thermal.js (frame pain
 site/       website sources: pages (bitwrench TACO), styles (CSS as data), scripts, logo
 docs/       the generated website (GitHub Pages), with vendored bitwrench.js
 lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
-tools/      embed_web.py, build_site.js, render_images.js, mock_device.js, fixtures/
+tools/      firebrat.py (host CLI), embed_web.py, build_site.js, render_images.js, mock_device.js, fixtures/
 ```
 
 ## Development
@@ -220,6 +255,7 @@ tools/      embed_web.py, build_site.js, render_images.js, mock_device.js, fixtu
 |------|---------|
 | Rebuild the website from `site/` | `node tools/build_site.js` |
 | Re-render website images | `node tools/render_images.js` (needs Playwright) |
+| Snapshots, recordings, commands from a computer | `python3 tools/firebrat.py --help` |
 | Run the web app without hardware | `node tools/mock_device.js tools/fixtures/ui-capture.txt`, then open http://localhost:8080/ |
 | See what a browser receives | `ui` at the console |
 

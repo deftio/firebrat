@@ -31,6 +31,7 @@ static void help() {
       "  rate [fps]                  full frames per second: 1 | 2 | 4 | 8 | 16 (8+ use 1 MHz I2C)\n"
       "  range auto | <lo> <hi>      colour range in C\n"
       "  flip h | v                  mirror the image\n"
+      "  snap [csv]                  one snapshot: SNAP:{json} line (or the CSV grid); see tools/firebrat.py\n"
       "  frame                       print the current 32x24 frame as CSV (C)\n"
       "  ui                          print the bwserve messages the web UI receives\n"
       "  i2c scan | i2c <sda> <scl>  scan the bus, or set the MLX90640 pins and reboot\n"
@@ -86,6 +87,25 @@ static void cmdFrame() {
     for (int x = 0; x < MLX_W; x++) Serial.printf(x ? ",%.2f" : "%.2f", f.t[y * MLX_W + x]);
     Serial.println();
   }
+}
+
+// `snap`: one machine-readable line with everything needed to rebuild the
+// picture on a computer (tools/firebrat.py makes PNG/CSV/JSON from it).
+static void cmdSnap(bool csv) {
+  static ThermalFrame f;
+  thermalCopy(f, 0xFFFFFFFF);
+  if (f.seq == 0) { Serial.println("SNAP:{\"error\":\"no frame yet\"}"); return; }
+  if (csv) { cmdFrame(); return; }
+  DenoiseTuning tu = thermalTuning();
+  Serial.printf("SNAP:{\"w\":%d,\"h\":%d,\"seq\":%lu,\"ms\":%lu,\"fps\":%.2f,\"pal\":\"%s\",\"interp\":\"%s\","
+                "\"lo\":%.2f,\"hi\":%.2f,\"min\":%.2f,\"max\":%.2f,\"center\":%.2f,"
+                "\"denoise\":%s,\"blend\":%.2f,\"motion\":%.2f,\"chess\":%s,\"median\":\"%s\",\"t\":[",
+                MLX_W, MLX_H, (unsigned long)f.seq, (unsigned long)f.ms, f.fps, PALETTES[settings.palette % PALETTE_COUNT].name,
+                INTERP_NAMES[settings.interp % 3], f.lo, f.hi, f.tmin, f.tmax, f.tcenter,
+                settings.denoise ? "true" : "false", tu.alpha, tu.follow, settings.dechess ? "true" : "false",
+                MEDIAN_NAMES[settings.median % 3]);
+  for (int i = 0; i < MLX_PIXELS; i++) Serial.printf(i ? ",%.2f" : "%.2f", f.t[i]);
+  Serial.println("]}");
 }
 
 static void run(String& s) {
@@ -187,6 +207,7 @@ static void run(String& s) {
     netSettingsChanged();
     Serial.printf("flip h=%d v=%d\n", settings.flipH, settings.flipV);
   } else if (c == "frame") cmdFrame();
+  else if (c == "snap") cmdSnap(n == 2 && a[1] == "csv");
   else if (c == "ui") netDumpUi(Serial);
   else if (c == "i2c") {
     if (n == 3) {

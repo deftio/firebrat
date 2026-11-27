@@ -163,7 +163,9 @@
   bw.registerRemote('thermal', function (d) {
     var cv = document.getElementById('fb-canvas');
     if (paused || !cv) return;
-    frame = { w: d.w, h: d.h, t: paint(cv, d) };
+    frame = { w: d.w, h: d.h, t: paint(cv, d), d: d, at: Date.now() };
+    if (rec.video) { compose(rec.canvas, frame); }
+    if (rec.data) rec.frames.push(dataFrame(d, frame.at - rec.data));
   });
 
   // Hover read-out. Delegated, because the stage is mounted (and re-mounted) by the device.
@@ -187,21 +189,78 @@
     var a = document.createElement('a');
     a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   }
+  function saveBlob(name, blob) {
+    var url = URL.createObjectURL(blob);
+    save(name, url);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  // ---------------- snapshots and recordings ----------------
+  // A composed view, used for PNG snapshots and video: the thermal image, a
+  // colour scale with the range, max / min / center, and a caption line.
+  var CW = 640, CH = 480, FOOT = 64;
+  function compose(out, f) {
+    var src = document.getElementById('fb-canvas'), d = f.d;
+    out.width = CW; out.height = CH + FOOT;
+    var c = out.getContext('2d');
+    c.fillStyle = '#0b0c10'; c.fillRect(0, 0, CW, CH + FOOT);
+    c.imageSmoothingEnabled = d.interp !== 'nearest';
+    if (src) c.drawImage(src, 0, 0, CW, CH);
+    var mx = -1e9, mn = 1e9;
+    for (var i = 0; i < f.t.length; i++) { if (f.t[i] > mx) mx = f.t[i]; if (f.t[i] < mn) mn = f.t[i]; }
+    var g = c.createLinearGradient(16, 0, CW - 16, 0), stops = PALETTES[d.pal] || PALETTES.iron;
+    stops.forEach(function (s, k) { g.addColorStop(k / (stops.length - 1), '#' + ('00000' + s.toString(16)).slice(-6)); });
+    c.fillStyle = g; c.fillRect(16, CH + 10, CW - 32, 10);
+    c.fillStyle = '#e7e5e4'; c.font = '13px ui-monospace, Menlo, monospace'; c.textBaseline = 'top';
+    c.textAlign = 'left'; c.fillText(d.lo.toFixed(1) + ' °C', 16, CH + 24);
+    c.textAlign = 'right'; c.fillText(d.hi.toFixed(1) + ' °C', CW - 16, CH + 24);
+    c.textAlign = 'center';
+    c.fillText('max ' + mx.toFixed(1) + '   min ' + mn.toFixed(1) + '   °C', CW / 2, CH + 24);
+    c.fillStyle = '#9d9aa1'; c.font = '11px ui-monospace, Menlo, monospace';
+    c.textAlign = 'left'; c.fillText('Firebrat · ' + d.pal + ' · ' + d.interp, 16, CH + 44);
+    c.textAlign = 'right'; c.fillText(new Date(f.at).toLocaleString(), CW - 16, CH + 44);
+    // centre crosshair, as on the device
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(CW / 2 - 11, CH / 2); c.lineTo(CW / 2 + 11, CH / 2); c.moveTo(CW / 2, CH / 2 - 11); c.lineTo(CW / 2, CH / 2 + 11); c.stroke();
+    return out;
+  }
+
+  // One recorded data frame. Keeps the wire encoding (px = int16 centi-degrees,
+  // or q/qlo/qhi = compact 8-bit), so a recording is the demo-frames format.
+  function dataFrame(d, ms) {
+    var f = { ms: ms, lo: +d.lo.toFixed(2), hi: +d.hi.toFixed(2) };
+    if (d.px) f.px = d.px; else { f.q = d.q; f.qlo = d.qlo; f.qhi = d.qhi; }
+    return f;
+  }
+
+  var rec = { video: 0, data: 0, frames: [], recorder: null, chunks: [], canvas: document.createElement('canvas'), timer: null };
+
+  function tick() {
+    var s = function (t0) { var n = Math.floor((Date.now() - t0) / 1000); return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
+    if (rec.video) bw.patch('fb-rec', '■ Stop video ' + s(rec.video));
+    if (rec.data) bw.patch('fb-rec-data', '■ Stop data ' + s(rec.data) + ' · ' + rec.frames.length);
+  }
+  function ticking() {
+    if ((rec.video || rec.data) && !rec.timer) rec.timer = setInterval(tick, 500);
+    if (!rec.video && !rec.data && rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+  }
+
+  function videoType() {
+    var types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    for (var i = 0; i < types.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(types[i])) return types[i];
+    return '';
+  }
 
   bw.sub('act:pause', function () {
     paused = !paused;
     bw.patch('fb-pause', paused ? 'Resume' : 'Pause');
   });
+
   bw.sub('act:save-png', function () {
-    var src = document.getElementById('fb-canvas');
-    if (!src) return;
-    var out = document.createElement('canvas');
-    out.width = 640; out.height = 480;
-    var c = out.getContext('2d');
-    c.imageSmoothingEnabled = src.style.imageRendering !== 'pixelated';
-    c.drawImage(src, 0, 0, 640, 480);
-    save('firebrat-' + stamp() + '.png', out.toDataURL('image/png'));
+    if (!frame) return;
+    save('firebrat-' + stamp() + '.png', compose(document.createElement('canvas'), frame).toDataURL('image/png'));
   });
+
   bw.sub('act:save-csv', function () {
     if (!frame) return;
     var rows = [];
@@ -209,7 +268,44 @@
       rows.push(Array.prototype.slice.call(frame.t, y * frame.w, (y + 1) * frame.w)
         .map(function (v) { return v.toFixed(2); }).join(','));
     }
-    save('firebrat-' + stamp() + '.csv', 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.join('\n') + '\n'));
+    saveBlob('firebrat-' + stamp() + '.csv', new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }));
+  });
+
+  bw.sub('act:rec-video', function () {
+    if (rec.video) { rec.recorder && rec.recorder.stop(); return; }
+    var type = videoType();
+    if (!type || !rec.canvas.captureStream) { bw.patch('fb-rec', 'Video not supported here'); return; }
+    if (frame) compose(rec.canvas, frame); else { rec.canvas.width = CW; rec.canvas.height = CH + FOOT; }
+    var stream = rec.canvas.captureStream(16);
+    rec.chunks = [];
+    rec.recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000 });
+    rec.recorder.ondataavailable = function (e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
+    rec.recorder.onstop = function () {
+      var ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      saveBlob('firebrat-' + stamp() + '.' + ext, new Blob(rec.chunks, { type: type.split(';')[0] }));
+      rec.video = 0; rec.recorder = null;
+      bw.patch('fb-rec', '● Record video');
+      ticking();
+    };
+    rec.recorder.start(1000);
+    rec.video = Date.now();
+    ticking(); tick();
+  });
+
+  bw.sub('act:rec-data', function () {
+    if (rec.data) {
+      var f0 = rec.frames[0], out = { format: 'firebrat-frames', version: 1, w: frame ? frame.w : 32, h: frame ? frame.h : 24,
+        started: new Date(rec.data).toISOString(), fps: rec.frames.length > 1 ? +(1000 * (rec.frames.length - 1) /
+          (rec.frames[rec.frames.length - 1].ms - f0.ms)).toFixed(2) : 0, frames: rec.frames };
+      saveBlob('firebrat-' + stamp() + '.json', new Blob([JSON.stringify(out)], { type: 'application/json' }));
+      rec.data = 0; rec.frames = [];
+      bw.patch('fb-rec-data', '● Record data');
+      ticking();
+      return;
+    }
+    rec.frames = [];
+    rec.data = Date.now();
+    ticking(); tick();
   });
 
   // Dark is the default (it is a heat camera); the choice is remembered per browser.

@@ -9,6 +9,7 @@ Key facts:
 - WiFi setup: USB console (`wifi "SSID" "password"`) or Web Bluetooth page; the BLE setup window is time-limited.
 - Web UI: the device sends bitwrench bwserve JSON messages (mount, patch, batch, call) over Server-Sent Events (`/bw/events`), USB serial (`stream on`, lines prefixed `UI:`) or Bluetooth LE notifications (compact 8-bit frames, ~10 fps); the page's `thermal` remote paints frames.
 - HTTP: `GET /api/frame` (JSON temperatures), `GET /api/status`.
+- Snapshots/recordings: web app buttons (PNG, CSV, WebM video, JSON frames); console `snap` (SNAP:{json}); host CLI `tools/firebrat.py snap|record|render|cmd`. Recording format `firebrat-frames` v1 (base64 int16 centi-degrees per frame).
 - The camera serves plain HTTP on the local network; the HTTPS website cannot reach it over WiFi, so the website offers a USB (Web Serial) viewer instead.
 
 ## Docs

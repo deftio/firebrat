@@ -278,8 +278,10 @@ static std::string pageTaco() {
                                               bw::taco_id("span", "fb-hi", "--")})),
       bw::nest("div", "fb_tools", bw::array({
           btn("Pause", "pause", false, "fb-pause"),
-          btn("Save PNG", "save-png", false),
-          btn("Save CSV", "save-csv", false)})),
+          btn("Snapshot", "save-png", false),
+          btn("CSV", "save-csv", false),
+          btn("\xE2\x97\x8F Record video", "rec-video", false, "fb-rec"),
+          btn("\xE2\x97\x8F Record data", "rec-data", false, "fb-rec-data")})),
   }));
 
   std::string side = bw::nest("div", "fb_side", bw::array({

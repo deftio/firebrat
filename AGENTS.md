@@ -37,6 +37,7 @@ load without console errors.
 | `web/` | Served from flash: `index.html` bootstrap, `thermal.js` painter. Embedded by `tools/embed_web.py` |
 | `site/` | Website sources: `pages.js` (TACO), `styles.js` (CSS as data), `theme.js`, `site.js`, `camera.js`, `setup.js`, `brand/logo.svg` |
 | `docs/` | **Generated** website (do not hand-edit pages; edit `site/` and rebuild). `docs/vendor/` is vendored bitwrench |
+| `tools/firebrat.py` | Host CLI: `snap`, `record`, `render`, `cmd` over USB; renders PNGs with the camera's palettes/interpolation (keep in step) |
 | `lib/` | Vendored: bitwrench embedded headers, Adafruit MLX90640 (trimmed manifest) |
 
 ## Rules
@@ -48,7 +49,7 @@ load without console errors.
   (`site/styles.js`, the style block in `web/thermal.js`). No hand-written stylesheets.
 - **Dark is the default theme** (`bw_theme_alt` on `<html>`, light is the toggle). Theme seeds live in
   `site/theme.js` and are mirrored in `web/index.html`.
-- **Keep in step:** palettes (`src/thermal.cpp` ↔ `web/thermal.js`); BLE UUIDs (`src/ble.cpp` ↔ `site/setup.js`);
+- **Keep in step:** palettes and interpolation (`src/thermal.cpp` ↔ `web/thermal.js` ↔ `tools/firebrat.py`); BLE UUIDs (`src/ble.cpp` ↔ `site/setup.js`);
   element ids `fb-*` (`src/net.cpp` ↔ `web/thermal.js`); interpolation names (`src/settings.cpp` ↔ `web/thermal.js`).
 - **Relaxed JSON from firmware:** messages use the `r{'...'}` form. Escape any user-supplied string with
   `bw::escape()` before it goes into a message.
