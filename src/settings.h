@@ -16,7 +16,7 @@ struct Settings {
   float dnAlpha = 0.18f;    // manual: blend toward each new value (0.05..1)
   float dnFollow = 2.5f;    // manual: a change bigger than this (C) is motion, taken at once
   bool dechess = true;      // remove the sensor's chess-pattern offset
-  uint8_t median = 0;       // spatial median on the 32x24 image: 0 off, 1 cross (5-point), 2 3x3
+  uint8_t median = 1;       // spatial median on the 32x24 image: 0 off, 1 cross (5-point, default), 2 3x3
   bool rangeAuto = true;
   float rangeLo = 20.0f;
   float rangeHi = 35.0f;

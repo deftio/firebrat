@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://deftio.github.io/firebrat/">Website</a> ·
-  <a href="https://deftio.github.io/firebrat/camera.html">USB camera</a> ·
+  <a href="https://deftio.github.io/firebrat/camera.html">Live camera</a> ·
   <a href="https://deftio.github.io/firebrat/setup.html">WiFi setup</a> ·
   <a href="#quick-start">Quick start</a>
 </p>
@@ -25,9 +25,9 @@
 |---|---|
 | **On the device** | A live false-colour heat map on the 320×170 LCD, with max / center / min temperatures, a colour scale and a crosshair. |
 | **In a browser, over WiFi** | The camera serves its own web app. Open its address on any phone or laptop; several can watch at once, all in sync. |
-| **In a browser, over USB** | No WiFi needed: plug it into a computer and open the [USB camera page](https://deftio.github.io/firebrat/camera.html) in Chrome or Edge. |
+| **In a browser, over USB or Bluetooth** | No WiFi needed: open the [live camera page](https://deftio.github.io/firebrat/camera.html) in Chrome or Edge and connect over a USB cable or over Bluetooth. |
 
-Plus: five palettes, nearest / bilinear / bicubic interpolation, a denoise filter, auto or held range, true full frames at up to 16 per second, and PNG and CSV snapshots.
+Plus: five palettes, nearest / bilinear / bicubic interpolation, live-tunable denoising (chess-pattern fix, temporal filter, median), auto or held range, true full frames at up to 16 per second, and PNG and CSV snapshots.
 WiFi is set up from the USB console or from your phone over Bluetooth.
 The screen is optional, and the firmware also runs on screenless ESP32-S3 boards.
 
@@ -95,11 +95,17 @@ Open the address on the screen, or **http://firebrat.local/**. mDNS works on mac
 Every change made in one browser, or with the buttons, shows up everywhere straight away.
 The page starts in dark mode; the ◐ button switches to light, and the browser remembers your choice.
 
-### In a browser over USB
+### In a browser over USB or Bluetooth
 
-Open **[deftio.github.io/firebrat/camera.html](https://deftio.github.io/firebrat/camera.html)** in Chrome or Edge on a desktop.
-Click *Connect over USB* and choose the camera's port. You get the same app as over WiFi, carried over the cable.
-Close any serial monitor first, because only one program can use the port at a time.
+Open **[deftio.github.io/firebrat/camera.html](https://deftio.github.io/firebrat/camera.html)** in Chrome or Edge.
+You get the same app as over WiFi, carried another way:
+
+| | Rate | Notes |
+|---|---|---|
+| **Connect over USB** (Web Serial) | 16 fps | Desktop Chrome or Edge. Close any serial monitor first: only one program can use the port. |
+| **Connect over Bluetooth** (Web Bluetooth) | about 10 fps | Chrome or Edge on desktop or Android; Bluefy on iOS. Frames are sent in a compact 8-bit form, because the link carries about 17 KB/s. |
+
+The camera is always discoverable over Bluetooth for viewing. WiFi credentials can only be changed during the setup window (see below).
 
 ## WiFi setup
 
@@ -114,7 +120,7 @@ status
 It works in Chrome or Edge on desktop or Android; on iOS, use the Bluefy browser.
 Connect to `Firebrat-XXXX`, scan, pick a network and enter the password. The page then shows the camera's address.
 
-For safety, the camera only accepts Bluetooth setup for 5 minutes after power-up, while WiFi is down or not set, or for 5 minutes after a long press on KEY (or `ble on`).
+For safety, the camera only accepts WiFi credentials over Bluetooth for 5 minutes after power-up, while WiFi is down or not set, or for 5 minutes after a long press on KEY (or `ble on`). Viewing over Bluetooth works at any time.
 The password can be written but never read back.
 
 ## Image settings
@@ -125,12 +131,23 @@ All of these can be set from the web app, the console or the buttons. They are s
 |---------|---------|-------|
 | Palette | iron, rainbow, gray, hot, arctic | Iron is the default. |
 | Interpolation | nearest, bilinear, **bicubic** | How 32×24 is scaled up: 7× on the LCD, 10× in the browser. Nearest shows the real pixels; bicubic (Catmull-Rom) looks smoothest. |
-| Denoise | **on**, off | Removes the sensor's chess-pattern offset and averages jitter on still parts of the scene; moving parts update at once. It roughly halves the speckle. |
+| Denoise | **on** (auto-tuned), off | Temporal filter: averages still parts of the scene, shows changes bigger than the motion threshold at once. Auto-tune picks blend and threshold for the frame rate; the *Blend* and *Motion* sliders override them. |
+| Chess fix | **on**, off | Removes the offset between the two half-frames the sensor reads (a checkerboard that flips every frame). |
+| Median | off, **cross**, 3×3 | Spatial median on the 32×24 image. Cross (5-point) keeps 1-pixel details; 3×3 is smoother. Max, min and center are taken before the median, so a small hot spot still counts. |
 | Range | **auto**, held | Auto follows the scene, smoothed and at least 3 °C wide. Held keeps the current range, for comparing scenes. |
 | Frame rate | 2, 4, 8, **16** fps | Always complete frames: the screen and browsers update only when both halves of a frame are in. 8 and 16 fps use 1 MHz I2C. Lower rates are less noisy (with denoise: about 0.27 °C frame-to-frame at 16 fps, 0.18 °C at 8). |
 | Flip | horizontal, vertical | To match how you mount the sensor. |
 
 Interpolation only changes the picture. Readouts, hover temperatures and CSV exports use the 32×24 values.
+
+**Tuning live.** The web app's *Image quality* card has the denoise switches, the Blend and Motion sliders, the median buttons, and live **Change/frame** and **Speckle** figures, so you can see each setting's effect. Measured on a still scene at 16 fps:
+
+| | Speckle | Frame-to-frame |
+|---|---|---|
+| All filters off | 0.87 °C | 0.87 °C |
+| Chess fix + temporal (auto) | 0.39 °C | 0.25 °C |
+| + median cross (default) | 0.16 °C | 0.16 °C |
+| + median 3×3 instead | 0.10 °C | 0.14 °C |
 
 ## Console
 
@@ -143,7 +160,11 @@ wifi scan | wifi forget
 name <hostname>             mDNS name (default firebrat -> http://firebrat.local/)
 palette [name]              iron | rainbow | gray | hot | arctic
 interp [name]               nearest | bilinear | bicubic
-denoise on | off
+denoise on | off | auto      temporal filter; auto = tuned per frame rate
+blend <0.05-1>              denoise: weight of each new frame (manual)
+motion <C>                  denoise: changes above this show at once (manual)
+chess on | off
+median off | cross | 3x3
 rate [fps]                  1 | 2 | 4 | 8 | 16
 range auto | range <lo> <hi>
 flip h | flip v
@@ -178,6 +199,7 @@ The same messages travel over two transports:
 |---|---|---|
 | WiFi | Server-Sent Events on `GET /bw/events`; actions arrive by `POST /bw/events` | `bw.connect('/bw/events')` |
 | USB | `stream on` sends lines prefixed `UI:`; actions arrive as `act <json>` | Web Serial + `bw.apply()` |
+| Bluetooth | `stream on` written to the UI command characteristic; lines arrive as notifications (compact frames) | Web Bluetooth + `bw.apply()` |
 
 Other endpoints: `GET /api/frame` returns the current frame as JSON in °C, and `GET /api/status` returns device status.
 
@@ -211,7 +233,7 @@ Working with an AI coding agent? See [AGENTS.md](AGENTS.md). For a one-page summ
 | Problem | Fix |
 |---------|-----|
 | "MLX90640 not found" | Check 3V3 and GND, then run `i2c scan`; the sensor answers at 0x33. Set the pins with `i2c <sda> <scl>`. |
-| Speckled or noisy image | Make sure `denoise on` is set, try 8 fps rather than 16, and give the scene some contrast. A flat room is mostly noise. |
+| Speckled or noisy image | Check the *Image quality* card: denoise auto, chess fix on, median cross or 3×3. Try 8 fps rather than 16, and give the scene some contrast; a flat room is mostly noise. |
 | `firebrat.local` will not open | Use the IP address on the screen or from `status`; Android often lacks mDNS. |
 | The setup page cannot find the camera | The setup window has closed: long-press KEY, or type `ble on`. |
 | The USB camera page cannot open the port | Close the serial monitor or any other program using it. |

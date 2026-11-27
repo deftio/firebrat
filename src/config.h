@@ -52,5 +52,7 @@
 
 // ---- Behaviour ----
 #define WEB_STREAM_MAX_FPS   16       // cap for frames pushed to browsers (and over USB)
+#define BLE_STREAM_MAX_FPS   16       // cap for the Bluetooth UI stream (compact frames)
+#define BLE_NOTIFY_PER_TICK  8        // notifications sent per 10 ms loop while streaming
 #define BLE_BOOT_WINDOW_MS   (5UL * 60UL * 1000UL)   // BLE setup open after boot
 #define BLE_MANUAL_WINDOW_MS (5UL * 60UL * 1000UL)   // after long press / "ble on"

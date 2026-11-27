@@ -58,6 +58,7 @@ void setup() {
 
 void loop() {
   cliLoop();
+  settingsLoop();
   netLoop();
   bleLoop();
 

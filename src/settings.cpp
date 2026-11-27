@@ -48,7 +48,7 @@ void settingsLoad() {
   settings.dnAlpha = prefs.getFloat("dnalpha", 0.18f);
   settings.dnFollow = prefs.getFloat("dnfollow", 2.5f);
   settings.dechess = prefs.getBool("dechess", true);
-  settings.median = prefs.getUChar("median", 0);
+  settings.median = prefs.getUChar("median", 1);
   settings.flipH = prefs.getBool("fliph", false);
   settings.flipV = prefs.getBool("flipv", false);
   settings.rangeAuto = prefs.getBool("rauto", true);

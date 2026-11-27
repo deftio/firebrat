@@ -228,7 +228,7 @@ static void drawSide(const ThermalFrame& f, bool haveFrame) {
   canvas.setCursor(SIDE_X, 140);
   canvas.printf("%.1ffps %s", f.fps, INTERP_NAMES[settings.interp % 3]);
   canvas.setCursor(SIDE_X, 151);
-  canvas.setTextColor(netIsConnected() ? TFT_GREEN : bleIsAdvertising() ? TFT_CYAN : TFT_ORANGE);
+  canvas.setTextColor(netIsConnected() ? TFT_GREEN : bleSetupOpen() ? TFT_CYAN : TFT_ORANGE);
   canvas.print(netStatusLine());
   canvas.setCursor(SIDE_X, 161);
   canvas.setTextColor(TFT_DARKGREY);

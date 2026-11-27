@@ -23,7 +23,11 @@ static void help() {
       "  name <hostname>             mDNS name (default firebrat -> firebrat.local)\n"
       "  palette [name]              iron | rainbow | gray | hot | arctic\n"
       "  interp [name]               nearest | bilinear | bicubic\n"
-      "  denoise on | off            chess-pattern + temporal noise filter (default on)\n"
+      "  denoise on | off | auto     temporal filter; auto = tuning per frame rate (default)\n"
+      "  blend <0.05-1>              denoise: weight of each new frame (manual tuning)\n"
+      "  motion <C>                  denoise: changes above this are motion, shown at once\n"
+      "  chess on | off              remove the sensor's chess-pattern offset (default on)\n"
+      "  median off | cross | 3x3    spatial median on the 32x24 image (default off)\n"
       "  rate [fps]                  full frames per second: 1 | 2 | 4 | 8 | 16 (8+ use 1 MHz I2C)\n"
       "  range auto | <lo> <hi>      colour range in C\n"
       "  flip h | v                  mirror the image\n"
@@ -123,13 +127,30 @@ static void run(String& s) {
       netSettingsChanged();
     }
     Serial.printf("interp: %s\n", INTERP_NAMES[settings.interp % 3]);
-  } else if (c == "denoise") {
+  } else if (c == "denoise" || c == "blend" || c == "motion" || c == "chess" || c == "median") {
     if (n == 2) {
-      settings.denoise = a[1] == "on";
+      if (c == "denoise" && a[1] == "auto") settings.dnAuto = true, settings.denoise = true;
+      else if (c == "denoise") settings.denoise = a[1] == "on";
+      else if (c == "chess") settings.dechess = a[1] == "on";
+      else if (c == "median") {
+        int i = medianIndex(a[1].c_str());
+        if (i < 0) { Serial.println("use off, cross or 3x3"); return; }
+        settings.median = i;
+      } else {
+        DenoiseTuning tu = thermalTuning();
+        settings.dnAlpha = tu.alpha;
+        settings.dnFollow = tu.follow;
+        settings.dnAuto = false;
+        if (c == "blend") settings.dnAlpha = constrain(a[1].toFloat(), 0.05f, 1.0f);
+        else settings.dnFollow = constrain(a[1].toFloat(), 0.3f, 10.0f);
+      }
       settingsSave();
       netSettingsChanged();
     }
-    Serial.printf("denoise: %s\n", settings.denoise ? "on" : "off");
+    DenoiseTuning tu = thermalTuning();
+    Serial.printf("denoise %s (%s: blend %.2f, motion %.1f C)  chess %s  median %s\n",
+                  settings.denoise ? "on" : "off", settings.dnAuto ? "auto" : "manual", tu.alpha, tu.follow,
+                  settings.dechess ? "on" : "off", MEDIAN_NAMES[settings.median % 3]);
   } else if (c == "stream" && n == 2) {
     streaming = a[1] == "on";
     if (streaming) {

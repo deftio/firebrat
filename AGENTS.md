@@ -31,7 +31,7 @@ load without console errors.
 | `src/thermal.*` | MLX90640 task (core 1), denoise, shared frame + colour range, palettes, I2C probe + bus recovery |
 | `src/display.*` | LCD (LovyanGFX), 4-tap separable upscaler; stubs when `FB_DISPLAY=0` |
 | `src/net.*` | WiFi, mDNS, HTTP, SSE, **UI composition** (`pageTaco`, `controlsTaco`), frame/status messages, `UiFeed` |
-| `src/ble.cpp` | BLE provisioning service (UUIDs shared with `site/setup.js`) |
+| `src/ble.cpp` | BLE: WiFi provisioning (setup window) and the live UI stream (UUIDs shared with `site/setup.js`, `site/camera.js`) |
 | `src/cli.*` | USB console, `stream on` (UI over serial), `act <json>` |
 | `src/settings.*` | NVS-backed settings |
 | `web/` | Served from flash: `index.html` bootstrap, `thermal.js` painter. Embedded by `tools/embed_web.py` |
@@ -52,8 +52,10 @@ load without console errors.
   element ids `fb-*` (`src/net.cpp` ↔ `web/thermal.js`); interpolation names (`src/settings.cpp` ↔ `web/thermal.js`).
 - **Relaxed JSON from firmware:** messages use the `r{'...'}` form. Escape any user-supplied string with
   `bw::escape()` before it goes into a message.
-- **Two transports, one message set:** anything sent over SSE must also work over USB (`netFeed`/`UiFeed`).
-  Never print to Serial in a way that breaks a `UI:` line while `stream on` is active.
+- **Three transports, one message set:** anything sent over SSE must also work over USB and Bluetooth (`netFeed`/`UiFeed`;
+  Bluetooth uses `compact` 8-bit frames). Never print to Serial in a way that breaks a `UI:` line while `stream on` is active.
+- **Sliders are patched, not re-mounted** (`tuneRev`/`tuneMessage`), so a drag is never interrupted; slider values are saved
+  with `settingsSaveSoon()` (debounced flash writes).
 - **Website SEO:** every page has a unique title, description, canonical URL, Open Graph/Twitter tags and
   JSON-LD in `site/pages.js`; content must be in the pre-rendered HTML, not only added by script.
 - **Dependencies are pinned.** Check publisher, source repo and release history before adding or bumping one.

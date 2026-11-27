@@ -47,6 +47,13 @@
     }).join(',') + ')';
   }
 
+  // Compact frames (Bluetooth): 8-bit steps between qlo and qhi.
+  function decodeQ(b64, n, qlo, qhi) {
+    var bin = atob(b64), t = new Float32Array(n), k = (qhi - qlo) / 255;
+    for (var j = 0; j < n; j++) t[j] = qlo + bin.charCodeAt(j) * k;
+    return t;
+  }
+
   function decode(b64, n) {
     var bin = atob(b64), t = new Float32Array(n);
     for (var j = 0; j < n; j++) {
@@ -84,7 +91,7 @@
    * Returns the temperatures (Float32Array, degrees C). */
   function paint(cv, d, scale) {
     scale = scale || 10;
-    var n = d.w * d.h, t = d.t || decode(d.px, n), W = d.w * scale, H = d.h * scale, i, x, y;
+    var n = d.w * d.h, t = d.t || (d.q ? decodeQ(d.q, n, d.qlo, d.qhi) : decode(d.px, n)), W = d.w * scale, H = d.h * scale, i, x, y;
     if (cv.width !== W) { cv.width = W; cv.height = H; }
     var k = 255 / Math.max(0.5, d.hi - d.lo), q = new Float32Array(n);
     for (i = 0; i < n; i++) q[i] = (t[i] - d.lo) * k;
@@ -141,7 +148,13 @@
     '.fb_info_row': { display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '4px 0',
       borderBottom: '1px solid rgba(128,128,128,.15)', fontSize: '14px' },
     '.fb_info_row span:last-child': { textAlign: 'right', wordBreak: 'break-all' },
-    '.fb_side .bw_bccl_card': { marginBottom: '14px' }
+    '.fb_side .bw_bccl_card': { marginBottom: '14px' },
+    '.fb_slider_row': { display: 'grid', gridTemplateColumns: '64px 1fr 64px', alignItems: 'center', gap: '10px', margin: '6px 0 10px' },
+    '.fb_slider_label': { fontSize: '12px', textTransform: 'uppercase', letterSpacing: '.06em', opacity: 0.7 },
+    '.fb_slider': { width: '100%', accentColor: '#ff7a1a' },
+    '.fb_slider_value': { fontSize: '13px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
+    '.fb_noise': { display: 'grid', gridTemplateColumns: 'auto 1fr auto 1fr', gap: '4px 10px', fontSize: '13px',
+      marginTop: '6px', paddingTop: '8px', borderTop: '1px solid rgba(128,128,128,.2)', fontVariantNumeric: 'tabular-nums' }
   }, { minify: true }));
 
   // ---------------- the device's `thermal` remote ----------------

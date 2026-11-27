@@ -11,6 +11,14 @@ First version.
 - Denoise (on by default): removes the MLX90640 chess-pattern offset and applies a motion-adaptive temporal
   filter, tuned per frame rate. Measured at 16 fps: speckle 0.87 -> 0.42 C, frame-to-frame 0.87 -> 0.27 C.
 - `status` reports frame timing, read errors and LCD render/push times.
+- Image quality card in the web UI: temporal denoise (auto-tuned per frame rate, or manual Blend and Motion sliders),
+  chess-pattern fix, spatial median (off / cross / 3x3, default cross), live Change/frame and Speckle readouts.
+  At 16 fps on a still scene: speckle 0.87 -> 0.16 C with the defaults.
+- Bluetooth live view: the camera streams its UI over BLE notifications (compact 8-bit frames, about 10 fps,
+  ~17 KB/s); docs/camera.html connects over USB or Bluetooth. The camera is always discoverable; WiFi
+  credential writes stay limited to the setup window.
+- Website restyled to match the other deftio project sites (thin top bar, compact hero, install strip, cards),
+  dark by default; .nojekyll so GitHub Pages serves the files as they are.
 - I2C bus recovery and retries at boot, so the sensor is found after a reset in the middle of a transfer.
 - Firebrat brand: logo, dark theme by default (light is one click), on the device UI and the website.
 - Three builds: `t-display-s3` (screen), `t-display-s3-headless`, and `esp32s3-headless` (any ESP32-S3).

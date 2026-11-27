@@ -22,7 +22,9 @@ void netHandleAction(const char* body);   // a bw.actions post-back, from HTTP o
 
 // A viewer's position in the stream (one per SSE stream, one for USB serial).
 struct UiFeed {
-  uint32_t seq = 0, lastFrame = 0, lastStatus = 0, rev = 0;
+  uint32_t seq = 0, lastFrame = 0, lastStatus = 0, rev = 0, tune = 0;
+  bool compact = false;      // 8-bit frames (about 1 KB instead of 2.5 KB), for Bluetooth
+  uint16_t maxFps = 16;      // cap for this viewer
 };
 void netPageMessages(std::vector<std::string>& out);   // full page: send on connect
 void netFeed(UiFeed& fd, std::vector<std::string>& out);   // what this viewer needs now
@@ -33,5 +35,7 @@ void bleLoop();
 void bleOpenWindow(uint32_t ms);
 void bleClose();
 bool bleIsAdvertising();
+bool bleIsStreaming();                // a live camera page is attached over Bluetooth
+bool bleSetupOpen();                  // WiFi credentials can be changed over Bluetooth now
 const String& bleName();
 void bleNotifyStatus();               // push WiFi state to a connected setup page

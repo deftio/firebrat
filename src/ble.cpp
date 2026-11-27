@@ -1,9 +1,14 @@
-// BLE WiFi provisioning for the GitHub Pages setup page (docs/setup.html).
+// Bluetooth: WiFi provisioning (docs/setup.html) and the live UI stream
+// (docs/camera.html).
 //
-// The service is open only during a setup window: while no WiFi is saved,
-// while WiFi is not connected, for the first minutes after boot, and for a few
-// minutes after a long press on KEY or `ble on` at the console. Outside the
-// window the radio does not advertise, so nobody nearby can rewrite the WiFi.
+// The camera always advertises, so the live camera page can connect at any
+// time. WiFi credentials are accepted only during a setup window: while no
+// WiFi is saved, while WiFi is not connected, for the first minutes after
+// boot, and for a few minutes after a long press on KEY or `ble on`.
+//
+// The UI stream carries the same bitwrench messages as SSE and USB, one per
+// line ('\n'), split into notifications of up to MTU-3 bytes. Frames use the
+// compact 8-bit form and a lower rate cap, because BLE is slower than USB.
 #include <BLE2902.h>
 #include <BLEDevice.h>
 #include <BLEServer.h>
@@ -19,9 +24,18 @@
 #define CH_CMD      "8f3c0004-5a1e-4c2b-9d7e-6a7b48e1c0de"   // write: connect | forget | scan
 #define CH_STATUS   "8f3c0005-5a1e-4c2b-9d7e-6a7b48e1c0de"   // read + notify (JSON)
 #define CH_NETS     "8f3c0006-5a1e-4c2b-9d7e-6a7b48e1c0de"   // read (JSON array of SSIDs)
+#define CH_UI       "8f3c0007-5a1e-4c2b-9d7e-6a7b48e1c0de"   // notify: UI message stream
+#define CH_UI_CMD   "8f3c0008-5a1e-4c2b-9d7e-6a7b48e1c0de"   // write: stream on | stream off | act <json>
 
 static BLEServer* srv;
-static BLECharacteristic *chStatus, *chNets;
+static BLECharacteristic *chStatus, *chNets, *chUi;
+static uint16_t connId = 0;
+static volatile bool streamOn = false, streamStart = false;
+static String pendingAct;
+static portMUX_TYPE actMux = portMUX_INITIALIZER_UNLOCKED;
+static UiFeed bleFeed;
+static std::string outbuf;          // bytes waiting to be notified
+static size_t outpos = 0;
 static String name;
 static bool advertising = false;
 static volatile bool central = false;
@@ -32,6 +46,7 @@ static volatile bool statusDirty = false;
 
 const String& bleName() { return name; }
 bool bleIsAdvertising() { return advertising || central; }
+bool bleIsStreaming() { return streamOn && central; }
 void bleNotifyStatus() { statusDirty = true; }
 void bleOpenWindow(uint32_t ms) { windowUntil = millis() + ms; }
 void bleClose() { windowUntil = 0; }
@@ -62,8 +77,12 @@ static String statusJson() {
 }
 
 class ServerCb : public BLEServerCallbacks {
-  void onConnect(BLEServer*) override { central = true; statusDirty = true; }
-  void onDisconnect(BLEServer*) override { central = false; advertising = false; }
+  void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
+    central = true;
+    connId = param->connect.conn_id;
+    statusDirty = true;
+  }
+  void onDisconnect(BLEServer*) override { central = false; advertising = false; streamOn = false; }
 };
 
 class WriteCb : public BLECharacteristicCallbacks {
@@ -82,6 +101,22 @@ class WriteCb : public BLECharacteristicCallbacks {
   }
 };
 
+// The live UI stream: commands from the camera page.
+class UiCmdCb : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* c) override {
+    std::string v = c->getValue();
+    if (v.rfind("stream on", 0) == 0) { streamStart = true; streamOn = true; }
+    else if (v.rfind("stream off", 0) == 0) streamOn = false;
+    else if (v.rfind("act ", 0) == 0) {
+      portENTER_CRITICAL(&actMux);
+      pendingAct = String(v.c_str() + 4);
+      portEXIT_CRITICAL(&actMux);
+    }
+  }
+};
+
+bool bleSetupOpen() { return windowOpen(); }
+
 void bleBegin() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
@@ -90,6 +125,7 @@ void bleBegin() {
   name = n;
 
   BLEDevice::init(name.c_str());
+  BLEDevice::setMTU(517);   // let the browser negotiate large notifications
   srv = BLEDevice::createServer();
   srv->setCallbacks(new ServerCb());
   BLEService* svc = srv->createService(BLEUUID(SVC_UUID), 20);
@@ -106,6 +142,12 @@ void bleBegin() {
   chStatus->addDescriptor(new BLE2902());
   chNets = svc->createCharacteristic(CH_NETS, BLECharacteristic::PROPERTY_READ);
   chNets->setValue("[]");
+  chUi = svc->createCharacteristic(CH_UI, BLECharacteristic::PROPERTY_NOTIFY);
+  chUi->addDescriptor(new BLE2902());
+  static UiCmdCb ucb;
+  BLECharacteristic* uc = svc->createCharacteristic(CH_UI_CMD, BLECharacteristic::PROPERTY_WRITE |
+                                                                   BLECharacteristic::PROPERTY_WRITE_NR);
+  uc->setCallbacks(&ucb);
   svc->start();
 
   BLEAdvertising* adv = BLEDevice::getAdvertising();
@@ -133,8 +175,42 @@ static void finishScan() {
   statusDirty = true;
 }
 
+// Send what is queued for the live UI stream, a few notifications per call.
+// Notifications are not flow-controlled, so this paces them: too many at once
+// and the stack drops some, which would corrupt a message.
+static void pumpStream() {
+  if (!streamOn || !central) { outbuf.clear(); outpos = 0; return; }
+  if (streamStart) {
+    streamStart = false;
+    bleFeed = UiFeed();
+    bleFeed.compact = true;
+    bleFeed.maxFps = BLE_STREAM_MAX_FPS;
+    outbuf.clear();
+    outpos = 0;
+    std::vector<std::string> msgs;
+    netPageMessages(msgs);
+    for (auto& m : msgs) { outbuf += m; outbuf += '\n'; }
+  }
+  if (outpos >= outbuf.size()) {
+    outbuf.clear();
+    outpos = 0;
+    std::vector<std::string> msgs;
+    netFeed(bleFeed, msgs);
+    for (auto& m : msgs) { outbuf += m; outbuf += '\n'; }
+  }
+  uint16_t mtu = srv->getPeerMTU(connId);
+  size_t chunk = mtu > 23 ? mtu - 3 : 20;
+  if (chunk > 509) chunk = 509;
+  for (int k = 0; k < BLE_NOTIFY_PER_TICK && outpos < outbuf.size(); k++) {
+    size_t n = std::min(chunk, outbuf.size() - outpos);
+    chUi->setValue((uint8_t*)outbuf.data() + outpos, n);
+    chUi->notify();
+    outpos += n;
+  }
+}
+
 void bleLoop() {
-  bool want = windowOpen();
+  bool want = true;   // always discoverable for the live camera page; WiFi writes stay gated
   if (want && !advertising && !central) {
     BLEDevice::startAdvertising();
     advertising = true;
@@ -165,6 +241,13 @@ void bleLoop() {
     if (WiFi.scanComplete() == WIFI_SCAN_FAILED) { scanning = false; statusDirty = true; }
     else finishScan();
   }
+  String act;
+  portENTER_CRITICAL(&actMux);
+  if (pendingAct.length()) { act = pendingAct; pendingAct = ""; }
+  portEXIT_CRITICAL(&actMux);
+  if (act.length()) netHandleAction(act.c_str());
+  pumpStream();
+
   if (statusDirty) {
     statusDirty = false;
     String j = statusJson();

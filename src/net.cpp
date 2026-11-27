@@ -20,6 +20,7 @@ enum class NetState { Idle, Connecting, Connected, Failed };
 static volatile NetState netState = NetState::Idle;
 static uint32_t connectStarted = 0;
 static volatile uint32_t uiRev = 0;      // bumped whenever device-owned controls change
+static volatile uint32_t tuneRev = 0;    // bumped when a slider moves (patched, not re-mounted)
 static volatile bool mdnsUp = false;
 
 bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }
@@ -37,7 +38,7 @@ const char* netStateText() {
 
 String netStatusLine() {
   if (netIsConnected()) return netIp();
-  if (bleIsAdvertising()) return "BLE setup";
+  if (bleSetupOpen()) return "BLE setup";
   if (netState == NetState::Connecting) return "WiFi...";
   if (settings.ssid.isEmpty()) return "no WiFi";
   return "WiFi failed";
@@ -45,7 +46,7 @@ String netStatusLine() {
 
 String netStatusLine2() {
   if (netIsConnected()) return settings.hostname + ".local";
-  if (bleIsAdvertising()) return bleName();
+  if (bleSetupOpen()) return bleName();
   return settings.ssid.isEmpty() ? String("serial: help") : settings.ssid.substring(0, 15);
 }
 
@@ -173,10 +174,64 @@ static std::string controlsTaco() {
       group("Frame rate", rate),
       group("View", {btn("Auto range", "range-auto", settings.rangeAuto),
                      btn("Hold range", "range-hold", !settings.rangeAuto),
-                     btn("Denoise", "denoise", settings.denoise),
                      btn("Flip H", "flip-h", settings.flipH),
                      btn("Flip V", "flip-v", settings.flipV)}),
   }));
+}
+
+// Image quality: filters and their live effect. Sliders are patched, never
+// re-mounted, so dragging one is not interrupted by its own update.
+static std::string slider(const char* label, const char* id, const char* action,
+                          float lo, float hi, float step, float value, const char* unit) {
+  char attrs[220], val[16], vid[32];
+  snprintf(attrs, sizeof attrs,
+           "'type':'range','id':'%s','class':'fb_slider bw_act_%s','min':'%g','max':'%g','step':'%g',"
+           "'value':'%g','aria-label':'%s'", id, action, lo, hi, step, value, label);
+  snprintf(val, sizeof val, "%.2f%s", value, unit);
+  snprintf(vid, sizeof vid, "%s-v", id);
+  return bw::nest("label", "fb_slider_row", bw::array({
+      bw::taco("span", "fb_slider_label", label),
+      bw::taco_attr("input", attrs, ""),
+      bw::taco_attr("span", std::string("'id':'") + vid + "','class':'fb_slider_value'", val)}));
+}
+
+static std::string autoClass() {
+  return std::string("'class':'bw_bccl_btn bw_bccl_btn_sm ") +
+         (settings.dnAuto ? "bw_primary" : "bw_bccl_btn_outline bw_primary") + " bw_act_dn-auto'";
+}
+
+static std::string qualityTaco() {
+  DenoiseTuning tu = thermalTuning();
+  std::vector<std::string> med;
+  char act[24];
+  for (int i = 0; i < 3; i++) {
+    snprintf(act, sizeof act, "median-%s", MEDIAN_NAMES[i]);
+    med.push_back(btn(MEDIAN_NAMES[i], act, settings.median == i));
+  }
+  return bw::nest_attr("div", "'id':'fb-quality'", bw::array({
+      group("Denoise", {btn("Temporal", "dn-temporal", settings.denoise),
+                        bw::taco_attr("button", autoClass() + ",'id':'fb-dn-auto'", "Auto-tune"),
+                        btn("Chess fix", "dn-chess", settings.dechess)}),
+      slider("Blend", "fb-dn-alpha", "dn-alpha", 0.05f, 1.0f, 0.01f, tu.alpha, ""),
+      slider("Motion", "fb-dn-follow", "dn-follow", 0.3f, 6.0f, 0.1f, tu.follow, " " DEG "C"),
+      group("Median", med),
+      bw::nest("div", "fb_noise", bw::array({
+          bw::taco("span", "bw_text_muted", "Change/frame"), bw::taco_id("span", "fb-noise", "--"),
+          bw::taco("span", "bw_text_muted", "Speckle"), bw::taco_id("span", "fb-speckle", "--")})),
+  }));
+}
+
+// Slider positions and values, for every viewer, without re-mounting.
+static std::string tuneMessage() {
+  DenoiseTuning tu = thermalTuning();
+  char a[16], f[24], av[48], fv[48];
+  snprintf(a, sizeof a, "%.2f", tu.alpha);
+  snprintf(f, sizeof f, "%.2f " DEG "C", tu.follow);
+  snprintf(av, sizeof av, "'value':'%.2f'", tu.alpha);
+  snprintf(fv, sizeof fv, "'value':'%.1f'", tu.follow);
+  return bwserve::batch({bwserve::patch("fb-dn-alpha-v", a), bwserve::patch("fb-dn-follow-v", f),
+                         bwserve::patch_attr("fb-dn-alpha", "", av), bwserve::patch_attr("fb-dn-follow", "", fv),
+                         bwserve::patch_attr("fb-dn-auto", "Auto-tune", autoClass())});
 }
 
 static std::string infoRow(const char* label, const char* id, const std::string& value) {
@@ -231,6 +286,7 @@ static std::string pageTaco() {
       bw::nest("div", "fb_stats", bw::array({stat("Max " DEG "C", "fb-max"), stat("Center " DEG "C", "fb-ctr"),
                                               stat("Min " DEG "C", "fb-min"), stat("Frames/s", "fb-fps")})),
       card("Controls", bw::nest_attr("div", "'id':'fb-controls-slot'", controlsTaco())),
+      card("Image quality", bw::nest_attr("div", "'id':'fb-quality-slot'", qualityTaco())),
       card("Device", infoTaco()),
   }));
 
@@ -248,6 +304,7 @@ static std::string pageTaco() {
 // After a settings change: re-mount the controls (active states) and restyle the bar.
 static std::string controlsMessage() {
   return bwserve::batch({bwserve::mount("#fb-controls-slot", controlsTaco()),
+                         bwserve::mount("#fb-quality-slot", qualityTaco()),
                          bwserve::patch_attr("fb-bar", "", barStyle())});
 }
 
@@ -270,18 +327,34 @@ static void base64(const uint8_t* in, size_t n, std::string& out) {
 // One SSE frame per thermal frame: a `call` to the page's `thermal` remote,
 // plus patches for every number that changed. bwserve.h has no builder for
 // `call`, so that op is composed here in the same relaxed form.
-static std::string frameMessage(const ThermalFrame& f) {
-  int16_t cdeg[MLX_PIXELS];   // on the stack: the WiFi and USB streams run on different tasks
-  for (int i = 0; i < MLX_PIXELS; i++) cdeg[i] = (int16_t)lroundf(f.t[i] * 100);  // little-endian
+// Full frames are int16 centi-degrees ('px'). Compact frames (Bluetooth) are
+// 8-bit steps between the frame's own min and max ('q', 'qlo', 'qhi'): about
+// 0.05 C per step for a 12 C scene, and 1 KB instead of 2 KB of base64.
+static std::string frameMessage(const ThermalFrame& f, bool compact = false) {
   float lo = f.lo, hi = f.hi;
-  char head[220];
-  snprintf(head, sizeof head,
+  char head[260];
+  int n = snprintf(head, sizeof head,
            "r{'v':1,'type':'call','name':'thermal','args':[{'w':%d,'h':%d,'seq':%lu,'pal':'%s',"
-           "'interp':'%s','lo':%.2f,'hi':%.2f,'px':'",
+           "'interp':'%s','lo':%.2f,'hi':%.2f,",
            MLX_W, MLX_H, (unsigned long)f.seq, PALETTES[settings.palette % PALETTE_COUNT].name,
            INTERP_NAMES[settings.interp % 3], lo, hi);
-  std::string call(head);
-  base64((const uint8_t*)cdeg, sizeof cdeg, call);
+  std::string call(head, n);
+  if (compact) {
+    float qlo = 1e9, qhi = -1e9;
+    for (int i = 0; i < MLX_PIXELS; i++) { qlo = fminf(qlo, f.t[i]); qhi = fmaxf(qhi, f.t[i]); }
+    float k = qhi > qlo ? 255.0f / (qhi - qlo) : 0;
+    uint8_t q[MLX_PIXELS];
+    for (int i = 0; i < MLX_PIXELS; i++) q[i] = (uint8_t)lroundf((f.t[i] - qlo) * k);
+    char r[64];
+    snprintf(r, sizeof r, "'qlo':%.2f,'qhi':%.2f,'q':'", qlo, qhi);
+    call += r;
+    base64(q, sizeof q, call);
+  } else {
+    int16_t cdeg[MLX_PIXELS];   // on the stack: the streams run on different tasks
+    for (int i = 0; i < MLX_PIXELS; i++) cdeg[i] = (int16_t)lroundf(f.t[i] * 100);  // little-endian
+    call += "'px':'";
+    base64((const uint8_t*)cdeg, sizeof cdeg, call);
+  }
   call += "'}]}";
 
   char mx[12], mn[12], ct[12], fp[12], l[16], h[24];
@@ -291,9 +364,13 @@ static std::string frameMessage(const ThermalFrame& f) {
   snprintf(fp, sizeof fp, "%.1f", f.fps);
   snprintf(l, sizeof l, "%.1f " DEG "C", lo);
   snprintf(h, sizeof h, "%.1f " DEG "C%s", hi, settings.rangeAuto ? "" : " (held)");
+  char nz[16], sp[16];
+  snprintf(nz, sizeof nz, "%.2f " DEG "C", thermalNoiseTemporal());
+  snprintf(sp, sizeof sp, "%.2f " DEG "C", thermalNoiseSpeckle());
   return bwserve::batch({call, bwserve::patch("fb-max", mx), bwserve::patch("fb-min", mn),
                          bwserve::patch("fb-ctr", ct), bwserve::patch("fb-fps", fp),
-                         bwserve::patch("fb-lo", l), bwserve::patch("fb-hi", h)});
+                         bwserve::patch("fb-lo", l), bwserve::patch("fb-hi", h),
+                         bwserve::patch("fb-noise", nz), bwserve::patch("fb-speckle", sp)});
 }
 
 static std::string statusMessage() {
@@ -324,14 +401,20 @@ void netFeed(UiFeed& fd, std::vector<std::string>& out) {
   uint32_t now = millis();
   if (fd.rev != uiRev) {
     fd.rev = uiRev;
+    fd.tune = tuneRev;
     out.push_back(controlsMessage());
   }
-  if (now - fd.lastFrame >= 1000 / WEB_STREAM_MAX_FPS) {
+  if (fd.tune != tuneRev) {
+    fd.tune = tuneRev;
+    out.push_back(tuneMessage());
+  }
+  // The cap leaves 5 ms slack so a 16 fps sensor is not halved by timer jitter.
+  if (now - fd.lastFrame + 5 >= 1000u / (fd.maxFps ? fd.maxFps : WEB_STREAM_MAX_FPS)) {
     ThermalFrame* f = new ThermalFrame;
     if (thermalCopy(*f, fd.seq)) {
       fd.seq = f->seq;
       fd.lastFrame = now;
-      out.push_back(frameMessage(*f));
+      out.push_back(frameMessage(*f, fd.compact));
     }
     delete f;
   }
@@ -346,7 +429,7 @@ static void webTask(void*) {
   std::vector<std::string> msgs;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10));
-    if (!events.count()) { fd.rev = uiRev; continue; }
+    if (!events.count()) { fd.rev = uiRev; fd.tune = tuneRev; continue; }
     // Do not queue frames behind a slow browser: skip until it catches up.
     if (events.avgPacketsWaiting() > 3) continue;
     msgs.clear();
@@ -384,8 +467,35 @@ void netHandleAction(const char* body) {
       settings.rangeHi = ceilf(f.tmax);
     }
     settings.rangeAuto = false;
-  } else if (strcmp(a, "denoise") == 0) {
+  } else if (strcmp(a, "dn-temporal") == 0 || strcmp(a, "denoise") == 0) {
     settings.denoise = !settings.denoise;
+  } else if (strcmp(a, "dn-chess") == 0) {
+    settings.dechess = !settings.dechess;
+  } else if (strcmp(a, "dn-auto") == 0) {
+    if (settings.dnAuto) {   // to manual: start from the values in use
+      DenoiseTuning tu = thermalTuning();
+      settings.dnAlpha = tu.alpha;
+      settings.dnFollow = tu.follow;
+    }
+    settings.dnAuto = !settings.dnAuto;
+  } else if (strncmp(a, "median-", 7) == 0) {
+    int i = medianIndex(a + 7);
+    if (i < 0) return;
+    settings.median = i;
+  } else if (strcmp(a, "dn-alpha") == 0 || strcmp(a, "dn-follow") == 0) {
+    char v[16];
+    if (!bw_action_field(&act, "value", v, sizeof v)) return;
+    if (settings.dnAuto) {
+      DenoiseTuning tu = thermalTuning();
+      settings.dnAlpha = tu.alpha;
+      settings.dnFollow = tu.follow;
+      settings.dnAuto = false;
+    }
+    if (a[3] == 'a') settings.dnAlpha = constrain((float)atof(v), 0.05f, 1.0f);
+    else settings.dnFollow = constrain((float)atof(v), 0.3f, 10.0f);
+    settingsSaveSoon();   // a drag sends many values: write flash once it settles
+    tuneRev++;
+    return;
   } else if (strcmp(a, "flip-h") == 0) {
     settings.flipH = !settings.flipH;
   } else if (strcmp(a, "flip-v") == 0) {
@@ -506,7 +616,8 @@ void netPrintStatus(Print& out) {
   if (netIsConnected())
     out.printf("  web:     http://%s/   http://%s.local/\n", netIp().c_str(), settings.hostname.c_str());
   out.printf("  viewers: %d\n", events.count());
-  out.printf("  ble:     %s  (%s)\n", bleIsAdvertising() ? "advertising" : "off", bleName().c_str());
+  out.printf("  ble:     %s  (%s)  wifi setup %s%s\n", bleIsAdvertising() ? "advertising" : "off", bleName().c_str(),
+             bleSetupOpen() ? "open" : "closed", bleIsStreaming() ? "  streaming" : "");
   out.printf("  sensor:  %s  SDA=%d SCL=%d  rate=%g fps  palette=%s  interp=%s  denoise=%s  range=%s\n", thermalStateText(),
              thermalSda(), thermalScl(), rateHz(settings.rateIdx) / 2,
              PALETTES[settings.palette % PALETTE_COUNT].name, INTERP_NAMES[settings.interp % 3],

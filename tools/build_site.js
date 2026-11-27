@@ -100,6 +100,7 @@ console.log('build_site:');
 for (const pg of pages) write(pg.file, page(pg));
 copy('site/brand/logo.svg', 'img/logo.svg');
 copy('site/brand/logo.svg', 'favicon.svg');
+copy('site/brand/logo.svg', 'logo.svg');   // the device UI's top bar asks for it by this name
 copy('site/img/how-it-works.svg', 'img/how-it-works.svg');
 copy('site/demo-frames.json', 'demo-frames.json');
 copy('site/site.js', 'site.js');
@@ -107,6 +108,7 @@ copy('site/camera.js', 'camera.js');
 copy('site/setup.js', 'setup.js');
 copy('web/thermal.js', 'thermal.js', '/* Copied from web/thermal.js by tools/build_site.js. Edit that file. */\n');
 copy('llms.txt', 'llms.txt');
+write('.nojekyll', '');   // serve files as they are: no Jekyll processing
 write('site.webmanifest', JSON.stringify({
   name: 'Firebrat thermal camera', short_name: 'Firebrat', start_url: './', display: 'standalone',
   background_color: '#0b0c10', theme_color: '#0b0c10',
