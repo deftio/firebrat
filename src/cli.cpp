@@ -22,7 +22,8 @@
 
 static XelpCLI cliUsb, cliBle;
 
-static bool streaming = false;   // USB live UI attached (camera page)
+static volatile bool streaming = false;     // USB live UI attached (camera page)
+static volatile bool streamStart = false;   // send the page first (done by the stream task)
 static UiFeed usbFeed;
 
 static void usbOut(char c) { Serial.write(c); }
@@ -250,12 +251,7 @@ static void setStreaming(bool on) {
   // While the live UI streams, the console stays quiet so every UI: line is whole.
   XELP_SET_ECHO(*cliUsb.raw(), on ? XELP_ECHO_OFF : XELP_ECHO_NORMAL);
   XELP_SET_OUT_ENABLE(*cliUsb.raw(), on ? 0 : 1);
-  if (on) {
-    std::vector<std::string> msgs;
-    netPageMessages(msgs);
-    for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
-    usbFeed = UiFeed();
-  }
+  if (on) streamStart = true;   // the stream task sends the page, so lines never interleave
 }
 
 static void cmdStream(XelpCLI& c, int argc, const char** argv) {
@@ -325,20 +321,31 @@ void cliBegin() {
   registerCommands(cliBle);
 }
 
-static void streamTick() {
-  if (!streaming) return;
-  if (!Serial) { setStreaming(false); return; }   // host closed the port
-  static std::vector<std::string> msgs;
-  msgs.clear();
-  netFeed(usbFeed, msgs);
-  for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
+// The USB live stream runs in its own task (core 1, beside the sensor; Bluetooth is on core 0), so
+// a slow Bluetooth viewer or a busy main loop cannot make it skip frames.
+static void streamTask(void*) {
+  std::vector<std::string> msgs;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(4));
+    if (!streaming) continue;
+    if (!Serial) { setStreaming(false); continue; }   // host closed the port
+    msgs.clear();
+    if (streamStart) {
+      streamStart = false;
+      usbFeed = UiFeed();
+      netPageMessages(msgs);
+    }
+    netFeed(usbFeed, msgs);
+    for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
+  }
 }
 
 void cliLoop() {
+  static bool started = false;
+  if (!started) { started = true; xTaskCreatePinnedToCore(streamTask, "usbui", 8192, nullptr, 1, nullptr, 1); }
   cliUsb.poll(Serial);
   char buf[64];
   int n;
   while ((n = bleCliRead(buf, sizeof buf)) > 0)
     for (int i = 0; i < n; i++) cliBle.parseKey(buf[i]);
-  streamTick();
 }

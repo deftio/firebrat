@@ -143,19 +143,47 @@ int bleCliRead(char* buf, int max) {
   return n;
 }
 
+// Console output is written by the main loop (xelp) and sent by the BLE task.
+static portMUX_TYPE nusOutMux = portMUX_INITIALIZER_UNLOCKED;
 void bleCliPut(char c) {
-  if (central && nusOut.size() < 16384) nusOut += c;   // a long `snap` is ~5 KB
+  if (!central) return;
+  portENTER_CRITICAL(&nusOutMux);
+  if (nusOut.size() < 16384) nusOut += c;   // a long `snap` is ~5 KB
+  portEXIT_CRITICAL(&nusOutMux);
 }
 
 static void pumpConsole() {
-  if (!central) { nusOut.clear(); return; }
+  if (!central) {
+    portENTER_CRITICAL(&nusOutMux);
+    nusOut.clear();
+    portEXIT_CRITICAL(&nusOutMux);
+    return;
+  }
   uint16_t mtu = srv->getPeerMTU(connId);
   size_t chunk = mtu > 23 ? std::min<size_t>(mtu - 3, 509) : 20;
-  for (int k = 0; k < BLE_NOTIFY_PER_TICK && !nusOut.empty(); k++) {
-    size_t n = std::min(chunk, nusOut.size());
-    nusTx->setValue((uint8_t*)nusOut.data(), n);
-    nusTx->notify();
+  uint8_t buf[512];
+  for (int k = 0; k < BLE_NOTIFY_PER_TICK; k++) {
+    size_t n;
+    portENTER_CRITICAL(&nusOutMux);
+    n = std::min(chunk, nusOut.size());
+    memcpy(buf, nusOut.data(), n);
     nusOut.erase(0, n);
+    portEXIT_CRITICAL(&nusOutMux);
+    if (!n) break;
+    nusTx->setValue(buf, n);
+    nusTx->notify();
+  }
+}
+
+static void pumpStream();
+
+// Bluetooth sending runs in its own task (core 0), so slow notifications never
+// hold up the main loop, the LCD or the USB stream.
+static void bleTask(void*) {
+  for (;;) {
+    pumpStream();
+    pumpConsole();
+    vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 
@@ -204,6 +232,7 @@ void bleBegin() {
   BLEAdvertising* adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SVC_UUID);
   adv->setScanResponse(true);
+  xTaskCreatePinnedToCore(bleTask, "bletx", 6144, nullptr, 1, nullptr, 0);
   statusDirty = true;
 }
 
@@ -297,8 +326,6 @@ void bleLoop() {
   if (pendingAct.length()) { act = pendingAct; pendingAct = ""; }
   portEXIT_CRITICAL(&actMux);
   if (act.length()) netHandleAction(act.c_str());
-  pumpStream();
-  pumpConsole();
 
   if (statusDirty) {
     statusDirty = false;
