@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeatWrench</title>
+<script src="/bitwrench.js"></script>
+<script src="/thermal.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+  /* Everything you see is mounted and patched by the device over SSE. */
+  bw.loadStyles({ primary: '#e8590c', secondary: '#495057', mode: 'auto' });
+  bw.actions.enable();
+  bw.connect('/bw/events');
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeatWrench</title>
+<script src="vendor/bitwrench.umd.min.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+  bw.loadStyles({ primary: '#e8590c', secondary: '#495057', mode: 'auto' });
+  bw.injectCSS('.hw_wrap{max-width:860px;margin:0 auto;padding:16px} .hw_wrap pre{overflow:auto}');
+  bw.mount('#app', { t: 'div', c: [
+    bw.makeNavbar({ brand: 'HeatWrench', brandHref: './', items: [
+      { text: 'WiFi setup', href: 'setup.html' },
+      { text: 'Source', href: 'https://github.com/deftio/s3-IR-cam' }
+    ] }),
+    { t: 'div', a: { class: 'hw_wrap' }, c: [
+      bw.makeHero({ title: 'HeatWrench', subtitle:
+        'A pocket thermal camera: an MLX90640 on a LilyGO T-Display-S3, live on its own screen and in any browser on your WiFi.',
+        actions: [ bw.makeButton({ text: 'Set up WiFi over Bluetooth', variant: 'light',
+          onclick: function () { location.href = 'setup.html'; } }) ] }),
+      bw.makeFeatureGrid({ columns: 3, features: [
+        { title: 'Live on the device', description: '32×24 thermal frames, interpolated onto the 320×170 screen, with max / center / min.' },
+        { title: 'Live in the browser', description: 'The camera serves a bitwrench UI from flash and streams every frame over SSE.' },
+        { title: 'Three ways onto WiFi', description: 'USB console, this Bluetooth setup page, or both. Credentials stay on the device.' }
+      ] }),
+      { t: 'h3', c: 'Quick start' },
+      { t: 'ol', c: [
+        { t: 'li', c: 'Plug the MLX90640 into either 4-pin connector on the T-Display-S3 (the firmware finds it) and flash: pio run -t upload.' },
+        { t: 'li', c: [ 'Give it WiFi: open ', { t: 'a', a: { href: 'setup.html' }, c: 'the setup page' },
+          ' in Chrome or Edge, or type wifi "MySSID" "password" in a serial terminal at 115200.' ] },
+        { t: 'li', c: 'Open the address shown on the camera screen, or http://heatwrench.local/.' }
+      ] }
+    ] }
+  ] });
+</script>
+</body>
+</html>

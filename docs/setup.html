@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeatWrench WiFi Setup</title>
+<script src="vendor/bitwrench.umd.min.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* HeatWrench WiFi setup over Web Bluetooth.
+ * The device advertises the service below only during its setup window:
+ * no WiFi saved, WiFi down, the first 5 minutes after boot, or after a long
+ * press on the KEY button (or `ble on` at the USB console).
+ * Keep the UUIDs in step with src/ble.cpp. */
+(function () {
+  'use strict';
+  var U = function (n) { return '8f3c000' + n + '-5a1e-4c2b-9d7e-6a7b48e1c0de'; };
+  var SVC = U(1), CH = { ssid: U(2), pass: U(3), cmd: U(4), status: U(5), nets: U(6) };
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  var dev = null, chars = {}, scanTimer = null;
+
+  bw.loadStyles({ primary: '#e8590c', secondary: '#495057', mode: 'auto' });
+  bw.injectCSS([
+    '.su_wrap{max-width:560px;margin:0 auto;padding:16px}',
+    '.su_row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}',
+    '.su_field{display:block;margin:10px 0}.su_field span{display:block;font-size:13px;opacity:.75;margin-bottom:4px}',
+    '.su_field input{width:100%;box-sizing:border-box}',
+    '.su_nets{display:flex;flex-direction:column;gap:4px;margin:8px 0;max-height:240px;overflow:auto}',
+    '.su_net{display:flex;justify-content:space-between;text-align:left}',
+    '.su_status{font-family:ui-monospace,monospace;font-size:14px;white-space:pre-wrap}',
+    '.su_go{font-size:18px;font-weight:600}',
+    '.bw_bccl_card{margin-bottom:14px}'
+  ].join('\n'));
+
+  function card(title, body) { return bw.makeCard({ title: title, content: body }); }
+  function field(label, id, type, ph) {
+    return { t: 'label', a: { class: 'su_field' }, c: [
+      { t: 'span', c: label },
+      bw.makeInput({ id: id, type: type, placeholder: ph || '' })
+    ] };
+  }
+
+  var supported = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+
+  bw.mount('#app', { t: 'div', c: [
+    bw.makeNavbar({ brand: 'HeatWrench', brandHref: './', items: [] }),
+    { t: 'div', a: { class: 'su_wrap' }, c: [
+      { t: 'h2', c: 'WiFi setup' },
+      { t: 'p', a: { class: 'bw_text_muted' }, c:
+        'Power the camera, then connect to it over Bluetooth to give it your WiFi. Nothing leaves this page except to the device.' },
+      supported ? '' : bw.makeAlert({ variant: 'warning', content:
+        'This browser has no Web Bluetooth. Use Chrome or Edge on desktop or Android (on iOS, the Bluefy browser), ' +
+        'or set WiFi from the USB console: wifi "MySSID" "password".' }),
+      card('1. Find the camera', [
+        { t: 'div', a: { class: 'su_row' }, c: [
+          bw.makeButton({ text: 'Connect over Bluetooth', variant: 'primary', disabled: !supported, onclick: connect }),
+          bw.makeButton({ text: 'Disconnect', variant: 'secondary', onclick: disconnect })
+        ] },
+        { t: 'div', a: { id: 'su-status', class: 'su_status bw_text_muted' }, c: 'Not connected.' },
+        { t: 'div', a: { id: 'su-go' }, c: '' }
+      ]),
+      card('2. Choose a network', [
+        { t: 'div', a: { class: 'su_row' }, c: [
+          bw.makeButton({ text: 'Scan for networks', variant: 'secondary', onclick: scan }),
+          { t: 'span', a: { id: 'su-scan', class: 'bw_text_muted' }, c: '' }
+        ] },
+        { t: 'div', a: { id: 'su-nets', class: 'su_nets' }, c: '' },
+        field('Network name (SSID)', 'su-ssid', 'text', 'MyNetwork'),
+        field('Password', 'su-pass', 'password', 'leave empty for an open network'),
+        { t: 'div', a: { class: 'su_row' }, c: [
+          bw.makeButton({ text: 'Save and connect', variant: 'primary', onclick: save }),
+          bw.makeButton({ text: 'Forget saved WiFi', variant: 'secondary', onclick: forget })
+        ] }
+      ]),
+      { t: 'p', a: { class: 'bw_text_muted' }, c: [
+        'Built with ', { t: 'a', a: { href: 'https://github.com/deftio/bitwrench' }, c: 'bitwrench' },
+        '. The camera serves its own web UI once it is on WiFi.'
+      ] }
+    ] }
+  ] });
+
+  function say(t) { bw.patch('su-status', t); }
+
+  async function connect() {
+    try {
+      dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }, { namePrefix: 'HeatWrench' }], optionalServices: [SVC] });
+      dev.addEventListener('gattserverdisconnected', function () { say('Disconnected.'); chars = {}; });
+      say('Connecting to ' + dev.name + '…');
+      var gatt = await dev.gatt.connect();
+      var svc = await gatt.getPrimaryService(SVC);
+      for (var k in CH) chars[k] = await svc.getCharacteristic(CH[k]);
+      // A notification can be cut to the BLE MTU, so treat it as a nudge and read the full value.
+      await chars.status.startNotifications();
+      chars.status.addEventListener('characteristicvaluechanged', readStatus);
+      await readStatus();
+    } catch (e) { say('Bluetooth: ' + e.message); }
+  }
+
+  function disconnect() { if (dev && dev.gatt.connected) dev.gatt.disconnect(); }
+
+  async function readStatus() {
+    if (!chars.status) return;
+    var s;
+    try { s = JSON.parse(dec.decode(await chars.status.readValue())); } catch (e) { return; }
+    say(dev.name + '\nWiFi: ' + s.state + (s.ssid ? ' (' + s.ssid + ')' : '') + (s.ip ? '\nAddress: ' + s.ip : ''));
+    if (s.ssid && !document.getElementById('su-ssid').value) document.getElementById('su-ssid').value = s.ssid;
+    if (s.state === 'connected' && s.ip) {
+      var url = 'http://' + s.ip + '/';
+      bw.mount('#su-go', bw.makeAlert({ variant: 'success', content: [
+        { t: 'div', a: { class: 'su_go' }, c: [ 'On WiFi. Open ', { t: 'a', a: { href: url, target: '_blank', rel: 'noopener' }, c: url } ] },
+        { t: 'div', c: [ 'or http://' + s.host + '.local/ on networks with mDNS. Keep this phone or computer on the same WiFi.' ] }
+      ] }));
+    } else bw.clear('#su-go');
+    if (s.scanning === undefined && scanTimer) { clearTimeout(scanTimer); scanTimer = null; showNets(); }
+  }
+
+  async function write(ch, text) { await chars[ch].writeValueWithResponse(enc.encode(text)); }
+
+  async function scan() {
+    if (!chars.cmd) return say('Connect over Bluetooth first.');
+    bw.patch('su-scan', 'scanning…');
+    await write('cmd', 'scan');
+    scanTimer = setTimeout(showNets, 8000);   // fallback if the notification is missed
+  }
+
+  async function showNets() {
+    scanTimer = null;
+    bw.patch('su-scan', '');
+    var list = [];
+    try { list = JSON.parse(dec.decode(await chars.nets.readValue())); } catch (e) {}
+    bw.mount('#su-nets', list.length ? list.map(function (n) {
+      return bw.makeButton({ text: [ { t: 'span', c: n[0] }, { t: 'span', a: { class: 'bw_text_muted' }, c: (n[2] ? '🔒 ' : '') + n[1] + ' dBm' } ],
+        variant: 'outline-secondary', onclick: function () {
+          document.getElementById('su-ssid').value = n[0];
+          document.getElementById('su-pass').focus();
+        } });
+    }) : { t: 'span', a: { class: 'bw_text_muted' }, c: 'No networks found.' });
+    document.querySelectorAll('#su-nets button').forEach(function (b) { b.classList.add('su_net'); });
+  }
+
+  async function save() {
+    if (!chars.cmd) return say('Connect over Bluetooth first.');
+    var ssid = document.getElementById('su-ssid').value, pass = document.getElementById('su-pass').value;
+    if (!ssid) return say('Enter a network name.');
+    try {
+      await write('ssid', ssid);
+      await write('pass', pass);
+      await write('cmd', 'connect');
+      document.getElementById('su-pass').value = '';
+      say('Sent. Waiting for the camera to join "' + ssid + '"…');
+    } catch (e) { say('Write failed: ' + e.message + '. Is the setup window still open? Long-press KEY on the camera.'); }
+  }
+
+  async function forget() {
+    if (!chars.cmd) return say('Connect over Bluetooth first.');
+    await write('cmd', 'forget');
+  }
+})();
+</script>
+</body>
+</html>
