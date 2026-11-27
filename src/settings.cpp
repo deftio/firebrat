@@ -4,35 +4,12 @@
 
 Settings settings;
 static Preferences prefs;
-static const float RATES[] = {0.5f, 1, 2, 4, 8, 16, 32};
 
-const char* const INTERP_NAMES[3] = {"nearest", "bilinear", "bicubic"};
-const char* const MEDIAN_NAMES[3] = {"off", "cross", "3x3"};
-
-int medianIndex(const char* name) {
-  for (int i = 0; i < 3; i++)
-    if (strcasecmp(name, MEDIAN_NAMES[i]) == 0) return i;
-  return -1;
-}
 
 static uint32_t saveAt = 0;
 void settingsSaveSoon() { saveAt = millis() + 1500; if (!saveAt) saveAt = 1; }
 void settingsLoop() {
   if (saveAt && (int32_t)(millis() - saveAt) >= 0) { saveAt = 0; settingsSave(); }
-}
-
-int interpIndex(const char* name) {
-  for (int i = 0; i < 3; i++)
-    if (strcasecmp(name, INTERP_NAMES[i]) == 0) return i;
-  return -1;
-}
-
-float rateHz(uint8_t idx) { return idx < 7 ? RATES[idx] : 8; }
-
-int rateIdxFromHz(float hz) {
-  for (int i = 0; i < 7; i++)
-    if (fabsf(RATES[i] - hz) < 0.01f) return i;
-  return -1;
 }
 
 void settingsLoad() {

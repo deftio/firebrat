@@ -2,6 +2,7 @@
 #pragma once
 #include <Arduino.h>
 #include "config.h"
+#include "imaging.h"
 
 struct ThermalFrame {
   float t[MLX_PIXELS];   // degrees C, row-major, 32 wide x 24 high, flips applied
@@ -12,16 +13,6 @@ struct ThermalFrame {
   float fps;             // measured full-frame rate
 };
 
-struct Palette {
-  const char* name;
-  const uint32_t* stops;  // 0xRRGGBB, evenly spaced
-  uint8_t count;
-};
-
-extern const Palette PALETTES[];
-extern const uint8_t PALETTE_COUNT;
-int paletteIndex(const char* name);   // -1 when unknown
-void paletteBuildLut(uint8_t idx, uint16_t lut565[256]);  // byte-swapped for LGFX buffers
 
 enum class SensorState { Starting, NotFound, Running, Error };
 
@@ -36,8 +27,6 @@ void thermalApplyRate();              // push settings.rateIdx to the sensor
 void thermalI2cScan(Print& out);
 void thermalPrintPerf(Print& out);   // frame timing and read errors
 
-struct DenoiseTuning { float alpha, follow; };
-DenoiseTuning thermalTuningFor(uint8_t rateIdx);   // the automatic tuning for a frame rate
 DenoiseTuning thermalTuning();                     // what is in use now (auto or manual)
 float thermalNoiseTemporal();   // live: mean frame-to-frame change per pixel, C
 float thermalNoiseSpeckle();    // live: mean neighbour difference, C

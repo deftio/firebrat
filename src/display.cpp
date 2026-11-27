@@ -82,38 +82,12 @@ static uint8_t lutFor = 255;
 
 // Upscaling is separable with 4 taps per axis; nearest and bilinear just
 // leave some taps at weight 0. Rebuilt when the interpolation setting changes.
-struct Taps { uint8_t i[4]; float w[4]; };
 static Taps tx[IMG_W], ty[IMG_H];
 static uint8_t tapsFor = 255;
 
-static void buildAxis(Taps* t, int outN, int srcN) {
-  for (int o = 0; o < outN; o++) {
-    float f = (o + 0.5f) / SCALE - 0.5f;   // source coordinate of this output pixel's centre
-    int base = (int)floorf(f);
-    float u = f - base;
-    float w[4] = {0, 0, 0, 0};
-    switch (settings.interp) {
-      case 0: w[u < 0.5f ? 1 : 2] = 1; break;              // nearest
-      case 1: w[1] = 1 - u; w[2] = u; break;               // bilinear
-      default: {                                           // bicubic (Catmull-Rom)
-        float u2 = u * u, u3 = u2 * u;
-        w[0] = (-u3 + 2 * u2 - u) / 2;
-        w[1] = (3 * u3 - 5 * u2 + 2) / 2;
-        w[2] = (-3 * u3 + 4 * u2 + u) / 2;
-        w[3] = (u3 - u2) / 2;
-      }
-    }
-    for (int k = 0; k < 4; k++) {
-      int idx = base - 1 + k;
-      t[o].i[k] = idx < 0 ? 0 : idx >= srcN ? srcN - 1 : idx;
-      t[o].w[k] = w[k];
-    }
-  }
-}
-
 static void buildTables() {
-  buildAxis(tx, IMG_W, MLX_W);
-  buildAxis(ty, IMG_H, MLX_H);
+  buildAxis(tx, IMG_W, MLX_W, SCALE, settings.interp);
+  buildAxis(ty, IMG_H, MLX_H, SCALE, settings.interp);
   tapsFor = settings.interp;
 }
 

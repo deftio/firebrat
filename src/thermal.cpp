@@ -4,45 +4,6 @@
 #include "settings.h"
 #include "display.h"
 
-// ---------------- palettes ----------------
-// Keep in step with PALETTES in web/app.js.
-static const uint32_t P_IRON[] = {0x000010, 0x2c0a6b, 0x7a0f8a, 0xc22a5a, 0xec5f1f, 0xfba40a, 0xfde16b, 0xffffff};
-static const uint32_t P_RAINBOW[] = {0x200060, 0x0000ff, 0x00a0ff, 0x00ff80, 0xa0ff00, 0xffd000, 0xff4000, 0xff0000};
-static const uint32_t P_GRAY[] = {0x000000, 0xffffff};
-static const uint32_t P_HOT[] = {0x000000, 0x800000, 0xff0000, 0xff8000, 0xffff00, 0xffffff};
-static const uint32_t P_ARCTIC[] = {0x000020, 0x0030a0, 0x00a0e0, 0xa0f0ff, 0xffffff, 0xffe080, 0xff8000, 0xc00000};
-
-const Palette PALETTES[] = {
-    {"iron", P_IRON, 8},
-    {"rainbow", P_RAINBOW, 8},
-    {"gray", P_GRAY, 2},
-    {"hot", P_HOT, 6},
-    {"arctic", P_ARCTIC, 8},
-};
-const uint8_t PALETTE_COUNT = sizeof(PALETTES) / sizeof(PALETTES[0]);
-
-int paletteIndex(const char* name) {
-  for (int i = 0; i < PALETTE_COUNT; i++)
-    if (strcasecmp(name, PALETTES[i].name) == 0) return i;
-  return -1;
-}
-
-void paletteBuildLut(uint8_t idx, uint16_t lut[256]) {
-  const Palette& p = PALETTES[idx % PALETTE_COUNT];
-  for (int i = 0; i < 256; i++) {
-    float pos = i / 255.0f * (p.count - 1);
-    int a = (int)pos;
-    if (a >= p.count - 1) a = p.count - 2;
-    float f = pos - a;
-    uint32_t c0 = p.stops[a], c1 = p.stops[a + 1];
-    uint8_t r = ((c0 >> 16) & 0xff) * (1 - f) + ((c1 >> 16) & 0xff) * f;
-    uint8_t g = ((c0 >> 8) & 0xff) * (1 - f) + ((c1 >> 8) & 0xff) * f;
-    uint8_t b = (c0 & 0xff) * (1 - f) + (c1 & 0xff) * f;
-    uint16_t c = ((r & 0xf8) << 8) | ((g & 0xfc) << 3) | (b >> 3);
-    lut[i] = (c >> 8) | (c << 8);
-  }
-}
-
 // ---------------- sensor ----------------
 static Adafruit_MLX90640 mlx;
 static ThermalFrame shared;
@@ -125,71 +86,9 @@ static void setClockFor(uint8_t idx) {
 // Measured noise grows with the refresh rate (about 0.4 C at 4 fps, 0.6 at 8,
 // 0.9 at 16), so the automatic tuning keeps `follow` above the noise and the
 // averaging time near 1/3 s.
-DenoiseTuning thermalTuningFor(uint8_t rateIdx) {
-  switch (rateIdx) {
-    case 6: return {0.18f, 2.5f};   // 16 fps
-    case 5: return {0.25f, 2.0f};   // 8 fps
-    case 4: return {0.35f, 1.5f};   // 4 fps
-    default: return {0.5f, 1.5f};   // 2 fps and slower
-  }
-}
-
 DenoiseTuning thermalTuning() {
-  if (settings.dnAuto) return thermalTuningFor(settings.rateIdx);
+  if (settings.dnAuto) return tuningForRate(settings.rateIdx);
   return {settings.dnAlpha, settings.dnFollow};
-}
-
-static void chessFix(float* t) {
-  float chess = 0;
-  for (int y = 0; y < MLX_H; y++)
-    for (int x = 0; x < MLX_W; x++) chess += ((x + y) & 1) ? -t[y * MLX_W + x] : t[y * MLX_W + x];
-  chess /= MLX_PIXELS;
-  for (int y = 0; y < MLX_H; y++)
-    for (int x = 0; x < MLX_W; x++) t[y * MLX_W + x] -= ((x + y) & 1) ? -chess : chess;
-}
-
-static void temporal(float* t, float* state, bool& primed) {
-  const DenoiseTuning tune = thermalTuning();
-  for (int i = 0; i < MLX_PIXELS; i++) {
-    if (!primed) state[i] = t[i];
-    else {
-      float d = t[i] - state[i];
-      state[i] += (fabsf(d) < tune.follow ? tune.alpha : 1.0f) * d;
-    }
-    t[i] = state[i];
-  }
-  primed = true;
-}
-
-static inline float med3(float a, float b, float c) {
-  return a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
-}
-
-static float medianOf(float* v, int n) {   // small n: insertion sort
-  for (int i = 1; i < n; i++) {
-    float k = v[i];
-    int j = i - 1;
-    while (j >= 0 && v[j] > k) { v[j + 1] = v[j]; j--; }
-    v[j + 1] = k;
-  }
-  return v[n / 2];
-}
-
-static void medianFilter(const float* in, float* out, uint8_t mode) {
-  for (int y = 0; y < MLX_H; y++)
-    for (int x = 0; x < MLX_W; x++) {
-      float v[9];
-      int n = 0;
-      for (int dy = -1; dy <= 1; dy++)
-        for (int dx = -1; dx <= 1; dx++) {
-          if (mode == 1 && dx && dy) continue;   // cross: centre + 4 neighbours
-          int yy = y + dy < 0 ? 0 : y + dy >= MLX_H ? MLX_H - 1 : y + dy;
-          int xx = x + dx < 0 ? 0 : x + dx >= MLX_W ? MLX_W - 1 : x + dx;
-          v[n++] = in[yy * MLX_W + xx];
-        }
-      out[y * MLX_W + x] = medianOf(v, n);
-    }
-  (void)med3;
 }
 
 // Live noise figures for tuning, on the final image: the mean frame-to-frame
@@ -261,8 +160,11 @@ static void readTask(void*) {
     }
     static float out[MLX_PIXELS];
     memcpy(out, cur, sizeof out);
-    if (settings.dechess) chessFix(out);
-    if (settings.denoise) temporal(out, filt, primed);
+    if (settings.dechess) chessFix(out, MLX_W, MLX_H);
+    if (settings.denoise) {
+      DenoiseTuning tu = thermalTuning();
+      temporalFilter(out, filt, MLX_PIXELS, tu.alpha, tu.follow, primed);
+    }
     else primed = false;
 
     // Readouts come from this image, before the median (see the pipeline above).
@@ -274,7 +176,7 @@ static void readTask(void*) {
     int cx = MLX_W / 2, cy = MLX_H / 2;
     float center = (out[(cy - 1) * MLX_W + cx - 1] + out[(cy - 1) * MLX_W + cx] +
                     out[cy * MLX_W + cx - 1] + out[cy * MLX_W + cx]) / 4;
-    if (settings.median) medianFilter(out, img, settings.median);
+    if (settings.median) medianFilter(out, img, MLX_W, MLX_H, settings.median);
     else memcpy(img, out, sizeof img);
     measureNoise(img, prevImg, haveNoise);
 

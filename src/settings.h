@@ -1,6 +1,7 @@
 // Persistent settings (NVS via Preferences).
 #pragma once
 #include <Arduino.h>
+#include "imaging.h"   // names and rate lookups
 
 struct Settings {
   String ssid;
@@ -33,10 +34,3 @@ void settingsLoop();        // call from loop(): performs a pending debounced sa
 void settingsSaveWifi();    // ssid, pass, hostname
 void settingsClearWifi();
 
-extern const char* const INTERP_NAMES[3];
-extern const char* const MEDIAN_NAMES[3];
-int medianIndex(const char* name);   // -1 when unknown
-int interpIndex(const char* name);   // -1 when unknown
-
-float rateHz(uint8_t idx);
-int rateIdxFromHz(float hz);   // -1 when not a valid MLX rate

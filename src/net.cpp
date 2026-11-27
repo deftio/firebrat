@@ -313,19 +313,6 @@ static std::string controlsMessage() {
 void netSettingsChanged() { uiRev++; }
 
 // ---------------- frame streaming ----------------
-static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-static void base64(const uint8_t* in, size_t n, std::string& out) {
-  out.reserve(out.size() + (n + 2) / 3 * 4);
-  for (size_t i = 0; i < n; i += 3) {
-    uint32_t v = in[i] << 16 | (i + 1 < n ? in[i + 1] << 8 : 0) | (i + 2 < n ? in[i + 2] : 0);
-    out += B64[(v >> 18) & 63];
-    out += B64[(v >> 12) & 63];
-    out += i + 1 < n ? B64[(v >> 6) & 63] : '=';
-    out += i + 2 < n ? B64[v & 63] : '=';
-  }
-}
-
 // One SSE frame per thermal frame: a `call` to the page's `thermal` remote,
 // plus patches for every number that changed. bwserve.h has no builder for
 // `call`, so that op is composed here in the same relaxed form.
@@ -334,30 +321,8 @@ static void base64(const uint8_t* in, size_t n, std::string& out) {
 // 0.05 C per step for a 12 C scene, and 1 KB instead of 2 KB of base64.
 static std::string frameMessage(const ThermalFrame& f, bool compact = false) {
   float lo = f.lo, hi = f.hi;
-  char head[260];
-  int n = snprintf(head, sizeof head,
-           "r{'v':1,'type':'call','name':'thermal','args':[{'w':%d,'h':%d,'seq':%lu,'pal':'%s',"
-           "'interp':'%s','lo':%.2f,'hi':%.2f,",
-           MLX_W, MLX_H, (unsigned long)f.seq, PALETTES[settings.palette % PALETTE_COUNT].name,
-           INTERP_NAMES[settings.interp % 3], lo, hi);
-  std::string call(head, n);
-  if (compact) {
-    float qlo = 1e9, qhi = -1e9;
-    for (int i = 0; i < MLX_PIXELS; i++) { qlo = fminf(qlo, f.t[i]); qhi = fmaxf(qhi, f.t[i]); }
-    float k = qhi > qlo ? 255.0f / (qhi - qlo) : 0;
-    uint8_t q[MLX_PIXELS];
-    for (int i = 0; i < MLX_PIXELS; i++) q[i] = (uint8_t)lroundf((f.t[i] - qlo) * k);
-    char r[64];
-    snprintf(r, sizeof r, "'qlo':%.2f,'qhi':%.2f,'q':'", qlo, qhi);
-    call += r;
-    base64(q, sizeof q, call);
-  } else {
-    int16_t cdeg[MLX_PIXELS];   // on the stack: the streams run on different tasks
-    for (int i = 0; i < MLX_PIXELS; i++) cdeg[i] = (int16_t)lroundf(f.t[i] * 100);  // little-endian
-    call += "'px':'";
-    base64((const uint8_t*)cdeg, sizeof cdeg, call);
-  }
-  call += "'}]}";
+  std::string call = frameCall(f.t, MLX_W, MLX_H, f.seq, PALETTES[settings.palette % PALETTE_COUNT].name,
+                               INTERP_NAMES[settings.interp % 3], lo, hi, compact);
 
   char mx[12], mn[12], ct[12], fp[12], l[16], h[24];
   snprintf(mx, sizeof mx, "%.1f", f.tmax);
