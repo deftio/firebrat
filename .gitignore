@@ -14,3 +14,7 @@ include/web_assets.h
 
 # Private working notes
 notes/
+
+# Python bytecode
+__pycache__/
+*.pyc

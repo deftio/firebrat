@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea for the camera, the web app or the tools
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The goal, in a sentence or two. "I want to ..." is a good start.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it work?
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware, if relevant
+      description: Board, sensor variant (55° / 110°), anything attached.

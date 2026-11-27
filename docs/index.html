@@ -38,7 +38,7 @@
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
  {"@type": "Question", "name": "Do I need the screen?", "acceptedAnswer": {"@type": "Answer", "text": "No. The same firmware builds for the LilyGO T-Display-S3 with or without its LCD, and for any ESP32-S3 board. Without a screen you watch in a browser over WiFi, USB or Bluetooth."}},
  {"@type": "Question", "name": "Which sensor does it use?", "acceptedAnswer": {"@type": "Answer", "text": "The Melexis MLX90640: a 32x24 thermopile array on I2C at address 0x33, with a 55 or 110 degree field of view."}},
- {"@type": "Question", "name": "How fast is it?", "acceptedAnswer": {"@type": "Answer", "text": "Up to 16 complete frames per second on the screen, over WiFi and over USB; about 10 over Bluetooth."}},
+ {"@type": "Question", "name": "How fast is it?", "acceptedAnswer": {"@type": "Answer", "text": "Up to 16 complete frames per second on the screen, over WiFi and over USB; up to about 15 over Bluetooth."}},
  {"@type": "Question", "name": "How is the noise handled?", "acceptedAnswer": {"@type": "Answer", "text": "A chess-pattern fix, a motion-aware temporal filter and a small median filter, all tunable live. At 16 fps they cut speckle from about 0.9 C to 0.16 C."}},
  {"@type": "Question", "name": "Which browsers work?", "acceptedAnswer": {"@type": "Answer", "text": "The camera's own page works in any modern browser. The live camera page needs Web Serial or Web Bluetooth (Chrome or Edge; Bluefy on iOS for Bluetooth)."}},
  {"@type": "Question", "name": "Is it a calibrated instrument?", "acceptedAnswer": {"@type": "Answer", "text": "No. It reports object temperatures assuming an emissivity of 0.95: good for skin, wood, paint and most non-metals, wrong for shiny metal."}}
@@ -129,7 +129,7 @@
         <div class="fb_feature"><h3><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v15M8 6l4-4 4 4M7 11v3l5 3M17 9v4l-5 3M12 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Browser, over USB</h3>
           <p>Plug it into a computer and open the <a href="camera.html">live camera page</a>. No WiFi needed, 16 fps.</p></div>
         <div class="fb_feature"><h3><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Browser, over Bluetooth</h3>
-          <p>Same page, wireless, no network: connect over Bluetooth from Chrome or Edge, about 10 fps.</p></div>
+          <p>Same page, wireless, no network: connect over Bluetooth from Chrome or Edge, up to about 15 fps.</p></div>
         <div class="fb_feature"><h3><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg>Clean images</h3>
           <p>Chess-pattern fix, motion-aware temporal filter and median, tunable live with sliders.</p></div>
         <div class="fb_feature"><h3><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4l2-3h4l2 3h4v12H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>Snapshots and recordings</h3>
@@ -219,7 +219,7 @@ wifi "My Network" "my password"</code></pre></li>
       <details class="fb_faq"><summary>Which sensor does it use?</summary>
         <p>The Melexis MLX90640: a 32×24 thermopile array (768 pixels) on I2C at address 0x33, with a 55° or 110° field of view depending on the variant. Breakouts from Adafruit, Pimoroni, SparkFun and others all work.</p></details>
       <details class="fb_faq"><summary>How fast is it?</summary>
-        <p>Up to 16 complete frames per second on the screen, over WiFi and over USB; about 10 over Bluetooth. The display only updates once both halves of a frame have been read, so there is never a half-old image. 8 fps is a little cleaner, because the sensor averages longer.</p></details>
+        <p>Up to 16 complete frames per second on the screen, over WiFi and over USB; up to about 15 over Bluetooth. The display only updates once both halves of a frame have been read, so there is never a half-old image. 8 fps is a little cleaner, because the sensor averages longer.</p></details>
       <details class="fb_faq"><summary>How is the noise handled?</summary>
         <p>Three filters, each switchable live: a chess-pattern fix (the sensor reads alternate pixels in two halves), a motion-aware temporal filter that averages still areas and shows movement at once, and a small median filter. At 16 fps they cut speckle from about 0.9 °C to 0.16 °C.</p></details>
       <details class="fb_faq"><summary>What are nearest, bilinear and bicubic?</summary>

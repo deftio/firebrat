@@ -6,9 +6,15 @@
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 
+[![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)](release_notes.md)
+[![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
+[![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
+
 [Website](https://deftio.github.io/firebrat/) ·
 [Live camera](https://deftio.github.io/firebrat/camera.html) ·
 [WiFi setup](https://deftio.github.io/firebrat/setup.html) ·
+[Docs](https://deftio.github.io/firebrat/docs.html) ·
 [Quick start](#quick-start)
 
 ![A hand seen by Firebrat: fingers at about 36 °C against a 25 °C room, iron palette, bicubic, with the colour scale and max / min readouts](docs/img/firebrat-hand.png)
@@ -99,7 +105,7 @@ You get the same app as over WiFi, carried another way:
 | | Rate | Notes |
 |---|---|---|
 | **Connect over USB** (Web Serial) | 16 fps | Desktop Chrome or Edge. Close any serial monitor first: only one program can use the port. |
-| **Connect over Bluetooth** (Web Bluetooth) | about 10 fps | Chrome or Edge on desktop or Android; Bluefy on iOS. Frames are sent in a compact 8-bit form, because the link carries about 17 KB/s. |
+| **Connect over Bluetooth** (Web Bluetooth) | up to about 15 fps | Chrome or Edge on desktop or Android; Bluefy on iOS. Frames are sent in a compact 8-bit form (about 1 KB each); the rate depends on your phone or computer's Bluetooth. |
 
 The camera is always discoverable over Bluetooth for viewing. WiFi credentials can only be changed during the setup window (see below).
 
@@ -251,7 +257,26 @@ docs/       the website (GitHub Pages), no build step: HTML pages, site.js, ther
             also embedded in the firmware), images, vendored bitwrench.js
 lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
 tools/      firebrat.py (host CLI), embed_web.py, render_images.js, mock_device.js, fixtures/
+test/       native C++ unit tests (Unity)
+tests/      js/ (node:test), py/ (unittest), hw/ (a camera on USB)
 ```
+
+## Tests
+
+```sh
+make test        # host tests, no hardware: C++ (native), JavaScript, Python
+make test-hw     # a real camera on USB
+make build       # all three firmware targets
+```
+
+| Suite | What it checks |
+|-------|----------------|
+| C++, `pio test -e native` (Unity) | The imaging core (`src/imaging.cpp`): palettes, upscaling taps, nearest / bilinear / bicubic, chess fix, temporal filter, median, base64, full and compact frame encoding |
+| JavaScript, `node --test` (no npm packages) | The browser painter; every message in a real device capture parses with bitwrench and every button has a handler; every website page (SEO tags, links, assets, sitemap, manifest); and consistency across C++, JS, Python and docs (palettes, names, Bluetooth UUIDs, element ids, version) |
+| Python, `unittest` | `tools/firebrat.py`: rendering, PNG output, frame decoding, the recording format |
+| Hardware, `make test-hw` | The console, the sensor (no read errors), snapshots, 16 fps over USB with no skipped frames, button actions |
+
+CI runs the host tests and all three firmware builds on every push and pull request.
 
 ## Development
 
@@ -279,7 +304,25 @@ Working with an AI coding agent? See [AGENTS.md](AGENTS.md). For a one-page summ
 | The USB camera page cannot open the port | Close the serial monitor or any other program using it. |
 | The image is mirrored | Run `flip h` / `flip v`, or use the Flip buttons. |
 
-## Licence
+## Contributing
 
-BSD-2-Clause, see [LICENSE](LICENSE).
-Vendored code keeps its own licence: bitwrench (BSD-2-Clause), Adafruit MLX90640 (BSD) and the Melexis driver (Apache-2.0).
+Bug reports, hardware reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Security issues go through [SECURITY.md](SECURITY.md), not public issues.
+What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in short, nothing leaves your network).
+
+## Version and licence
+
+**Version 0.1.0**. Changes are listed in [release_notes.md](release_notes.md).
+
+Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
+[BSD-2-Clause licence](LICENSE). Vendored code keeps its own licence:
+
+| Component | Licence | Where |
+|-----------|---------|-------|
+| [bitwrench](https://github.com/deftio/bitwrench) 2.1.16 (embedded headers, browser build) | BSD-2-Clause | `lib/bitwrench/`, `docs/vendor/` |
+| [quikdown](https://github.com/deftio/quikdown) 1.3.3 | BSD-2-Clause | `docs/vendor/` |
+| [Adafruit MLX90640](https://github.com/adafruit/Adafruit_MLX90640) 1.1.1, with the Melexis driver | BSD; Apache-2.0 (Melexis) | `lib/Adafruit_MLX90640/` |
+
+Libraries fetched at build time (pinned in `platformio.ini`): [xelp](https://github.com/deftio/xelp) 0.3.5 (BSD-2-Clause),
+[LovyanGFX](https://github.com/lovyan03/LovyanGFX) 1.2.7 (MIT and BSD-2-Clause), [ESPAsyncWebServer and AsyncTCP](https://github.com/ESP32Async) (LGPL-3.0).
+If you distribute compiled firmware, the LGPL-3.0 terms of the last two apply to that binary.

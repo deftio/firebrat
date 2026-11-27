@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/deftio/firebrat/security/advisories/new
+    about: Report privately through a GitHub security advisory. Please do not open a public issue.
+  - name: Documentation
+    url: https://deftio.github.io/firebrat/docs.html
+    about: Build, wiring, WiFi setup, image settings, recordings, console and protocol.

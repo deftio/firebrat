@@ -12,6 +12,9 @@ ESP32-S3 firmware (Arduino, PlatformIO) for an MLX90640 thermal camera, plus:
 ## Build, run, check
 
 ```sh
+make test                                # host tests: C++ native (Unity), JS (node:test), Python (unittest)
+make test-hw                             # smoke test against a camera on USB
+make build                               # all three firmware targets
 pio run -e t-display-s3                  # also: t-display-s3-headless, esp32s3-headless
 pio run -e t-display-s3 -t upload        # flash (add --upload-port /dev/cu.usbmodemXXXX if needed)
 pio device monitor                       # console at 115200; `help`, `status`, `frame`, `ui`
@@ -19,15 +22,17 @@ node tools/mock_device.js capture.txt    # web UI without hardware (capture = `u
 node tools/render_images.js              # regenerate docs/img/*.png (needs Playwright installed)
 ```
 
-Before finishing a change: all three PlatformIO envs build, and the pages in `docs/` load without console errors
-(serve them with `python3 -m http.server` from `docs/`). The website has no build step.
+Before finishing a change: `make test` and `make build` pass, and the pages in `docs/` load without console
+errors (`make serve`). With a camera attached, run `make test-hw`. A bug fix comes with a test that fails without it.
+CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on every push and PR.
 
 ## Map
 
 | Path | Role |
 |------|------|
 | `src/config.h` | Pins, build variants (`FB_DISPLAY`, `FB_GENERIC_S3`), name/version |
-| `src/thermal.*` | MLX90640 task (core 1), denoise, shared frame + colour range, palettes, I2C probe + bus recovery |
+| `src/imaging.*` | **Pure core, no Arduino**: palettes, names and rate lookups, upscaler taps, chess fix, temporal filter, median, base64, `frameCall()` encoder. Unit-tested natively; put new pure logic here |
+| `src/thermal.*` | MLX90640 task (core 1): reads frames, runs the imaging pipeline, shared frame + colour range, live noise figures, I2C probe + bus recovery |
 | `src/display.*` | LCD (LovyanGFX), 4-tap separable upscaler; stubs when `FB_DISPLAY=0` |
 | `src/net.*` | WiFi, mDNS, HTTP, SSE, **UI composition** (`pageTaco`, `controlsTaco`), frame/status messages, `UiFeed` |
 | `src/ble.cpp` | BLE: WiFi provisioning (setup window) and the live UI stream (UUIDs shared with `docs/setup.js`, `docs/camera.js`); the Bluetooth console (Nordic UART) |
@@ -37,6 +42,9 @@ Before finishing a change: all three PlatformIO envs build, and the pages in `do
 | `docs/docs.html` | Docs page: renders `README.md` (fetched from `main`) with vendored quikdown.js and builds a TOC from its `##` headings |
 | `docs/` | The website, no build step: hand-written `*.html`; `site.js` (theme, styles as `bw.css` data, demo); `thermal.js` (the frame painter, shared with the firmware); `camera.js`, `setup.js`; `img/`; `vendor/` (bitwrench) |
 | `tools/firebrat.py` | Host CLI: `snap`, `record`, `render`, `cmd` over USB; renders PNGs with the camera's palettes/interpolation (keep in step) |
+| `test/test_imaging/` | Native C++ unit tests for `src/imaging.cpp` (`pio test -e native`) |
+| `tests/js/` | node:test suites: painter, protocol (against `tools/fixtures/ui-capture.txt`), website, cross-file consistency |
+| `tests/py/`, `tests/hw/` | Python host-tool tests; hardware smoke test (skips without a camera) |
 | `lib/` | Vendored: bitwrench embedded headers, Adafruit MLX90640 (trimmed manifest) |
 
 ## Rules
@@ -67,8 +75,26 @@ Before finishing a change: all three PlatformIO envs build, and the pages in `do
 - **Dependencies are pinned.** Check publisher, source repo and release history before adding or bumping one.
   Prefer vendoring a released artifact with its licence.
 - **Wording:** describe the UI as "built with bitwrench.js". Do not call the project a test-bed or dogfood.
+- **Project files:** SECURITY.md (threat model: no auth or TLS on the local web app and Bluetooth view; WiFi
+  changes gated by the setup window) and PRIVACY.md (no telemetry, nothing leaves the network) must stay true.
+  If a change affects either, update the file in the same change.
 - **Git:** do not commit, push or tag unless the maintainer asks. No AI attribution trailers in commits;
   AI help is credited in `release_notes.md`. Never commit `.claude/` or `notes/`.
+
+## Tasks and cores
+
+| Task | Core | Job |
+|------|------|-----|
+| `mlx` (prio 3) | 1 | Read the sensor, run the imaging pipeline |
+| `lcd` (prio 2) | 1 | Render and push the LCD |
+| `usbui` (prio 1) | 1 | USB live stream (`stream on`) |
+| Arduino `loop()` | 1 | Consoles (xelp), WiFi/BLE bookkeeping, buttons, debounced saves |
+| `web` (prio 2) | 0 | SSE stream to browsers |
+| `bletx` (prio 1) | 0 | Bluetooth UI stream and console output |
+
+Each stream has its own task, so a slow Bluetooth link cannot make USB or WiFi skip frames (that was a real
+bug: a stale Bluetooth viewer halved the USB rate when both were pumped from `loop()`). Settings are changed
+from `loop()` and the HTTP handler only.
 
 ## Gotchas
 

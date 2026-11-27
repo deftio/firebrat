@@ -1,0 +1,55 @@
+name: Bug report
+description: Something on the camera, the web app or the website does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing. The `status` output from the console answers most first questions,
+        so please paste it below. Security problems go to
+        [SECURITY.md](https://github.com/deftio/firebrat/blob/main/SECURITY.md), not here.
+  - type: input
+    id: version
+    attributes:
+      label: Firebrat version
+      description: First line of `status` at the console, e.g. "Firebrat 0.1.0 (bitwrench 2.1.16)"
+    validations:
+      required: true
+  - type: dropdown
+    id: board
+    attributes:
+      label: Build / board
+      options:
+        - t-display-s3 (LilyGO T-Display-S3 with screen)
+        - t-display-s3-headless
+        - esp32s3-headless (other ESP32-S3 board)
+    validations:
+      required: true
+  - type: checkboxes
+    id: where
+    attributes:
+      label: Where do you see the problem?
+      options:
+        - label: On the camera's screen
+        - label: Web app over WiFi
+        - label: Live camera page over USB
+        - label: Live camera page over Bluetooth
+        - label: WiFi setup page
+        - label: Console (USB or Bluetooth)
+        - label: tools/firebrat.py
+        - label: The website
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did, what you expected, what happened
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `status`
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS (for web, USB or Bluetooth problems)

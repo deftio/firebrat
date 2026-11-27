@@ -70,18 +70,18 @@ class Device(unittest.TestCase):
         seqs = []
         try:
             cam.send("stream on")
-            start = None
-            for ln in cam.lines(4):
+            t0 = time.time()
+            for ln in cam.lines(5):
                 m = firebrat.FRAME_RE.search(ln)
-                if m:
-                    start = start or time.time()
+                # The first second includes the ~7 KB page mount; the feed sends the newest
+                # frame rather than queueing, so a frame or two is skipped there by design.
+                if m and time.time() - t0 > 1.0:
                     seqs.append(int(m.group(3)))
         finally:
             cam.send("stream off")
             cam.close()
-        span = seqs[-1] - seqs[0]
-        self.assertGreater(len(seqs), 40, "frames received")
-        self.assertEqual(span + 1, len(seqs), "skipped frames")
+        self.assertGreater(len(seqs), 55, "frames received in 4 s")
+        self.assertEqual(seqs[-1] - seqs[0] + 1, len(seqs), "skipped frames")
 
     def test_button_action_over_usb(self):
         cam = firebrat.Camera(PORT)

@@ -14,7 +14,7 @@ First version.
 - Image quality card in the web UI: temporal denoise (auto-tuned per frame rate, or manual Blend and Motion sliders),
   chess-pattern fix, spatial median (off / cross / 3x3, default cross), live Change/frame and Speckle readouts.
   At 16 fps on a still scene: speckle 0.87 -> 0.16 C with the defaults.
-- Bluetooth live view: the camera streams its UI over BLE notifications (compact 8-bit frames, about 10 fps,
+- Bluetooth live view: the camera streams its UI over BLE notifications (compact 8-bit frames, up to about 15 fps,
   ~17 KB/s); docs/camera.html connects over USB or Bluetooth. The camera is always discoverable; WiFi
   credential writes stay limited to the setup window.
 - Console rebuilt on xelp 0.3.5 (github.com/deftio/xelp): one command table, two instances, USB serial and
@@ -22,6 +22,13 @@ First version.
   arguments. Over Bluetooth, commands that could lock the owner out need the setup window.
 - Docs page (docs/docs.html) renders README.md with quikdown.js 1.3.3 (vendored), so the README is the single
   source of truth for the documentation.
+- Test suite: native C++ unit tests (Unity) for the new pure imaging core `src/imaging.cpp`; node:test suites
+  for the painter, the protocol (real device capture), the website and cross-file consistency; Python tests
+  for `tools/firebrat.py`; a hardware smoke test (`make test-hw`). CI runs host tests and all three builds.
+- Streams run in their own tasks (USB on core 1, Bluetooth on core 0): a Bluetooth viewer no longer makes the
+  USB stream skip frames. Measured with both at once: USB 15.2 fps (0 skipped), Bluetooth 15.1 fps.
+- Project files: SECURITY.md, PRIVACY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue and PR templates,
+  Dependabot for GitHub Actions.
 - Snapshots and recordings: web app Snapshot (composed PNG with scale and readouts), CSV, Record video
   (WebM/MP4 via MediaRecorder) and Record data (raw frames, `firebrat-frames` JSON). Console `snap` prints
   a SNAP:{json} line. Host CLI `tools/firebrat.py` (snap, record, render, cmd): PNG/CSV/JSON on the computer,
