@@ -19,7 +19,7 @@ static AsyncEventSource events("/bw/events");
 enum class NetState { Idle, Connecting, Connected, Failed };
 static volatile NetState netState = NetState::Idle;
 static uint32_t connectStarted = 0;
-static volatile bool wantRemount = false;
+static volatile uint32_t uiRev = 0;      // bumped whenever device-owned controls change
 static volatile bool mdnsUp = false;
 
 bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }
@@ -56,7 +56,7 @@ static void onWifiEvent(WiFiEvent_t ev, WiFiEventInfo_t) {
       netState = NetState::Connected;
       Serial.printf("WiFi connected: http://%s/  (http://%s.local/)\n",
                     WiFi.localIP().toString().c_str(), settings.hostname.c_str());
-      wantRemount = true;   // device panel shows the address
+      uiRev++;   // device panel shows the address
       bleNotifyStatus();
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
@@ -118,8 +118,8 @@ static std::string btn(const char* label, const char* action, bool active, const
 }
 
 static std::string group(const char* title, const std::vector<std::string>& buttons) {
-  return bw::nest("div", "hw_group", bw::array({
-      bw::taco("div", "hw_group_title", title),
+  return bw::nest("div", "fb_group", bw::array({
+      bw::taco("div", "fb_group_title", title),
       bw::nest_attr("div", "'class':'bw_bccl_btn_group','role':'group'", bw::array(buttons)),
   }));
 }
@@ -156,70 +156,81 @@ static std::string controlsTaco() {
     snprintf(act, sizeof act, "pal-%s", PALETTES[i].name);
     pal.push_back(btn(PALETTES[i].name, act, settings.palette == i));
   }
-  static const uint8_t rateChoices[] = {2, 3, 4, 5};   // sub-page 2/4/8/16 Hz = 1/2/4/8 fps
+  static const uint8_t rateChoices[] = {3, 4, 5, 6};   // sub-page 4/8/16/32 Hz = 2/4/8/16 fps
   for (uint8_t r : rateChoices) {
     snprintf(act, sizeof act, "rate-%d", r);
     snprintf(label, sizeof label, "%g fps", rateHz(r) / 2);
     rate.push_back(btn(label, act, settings.rateIdx == r));
   }
-  return bw::nest_attr("div", "'id':'hw-controls'", bw::array({
+  std::vector<std::string> interp;
+  for (int i = 0; i < 3; i++) {
+    snprintf(act, sizeof act, "interp-%s", INTERP_NAMES[i]);
+    interp.push_back(btn(INTERP_NAMES[i], act, settings.interp == i));
+  }
+  return bw::nest_attr("div", "'id':'fb-controls'", bw::array({
       group("Palette", pal),
+      group("Interpolation", interp),
       group("Frame rate", rate),
       group("View", {btn("Auto range", "range-auto", settings.rangeAuto),
                      btn("Hold range", "range-hold", !settings.rangeAuto),
+                     btn("Denoise", "denoise", settings.denoise),
                      btn("Flip H", "flip-h", settings.flipH),
                      btn("Flip V", "flip-v", settings.flipV)}),
   }));
 }
 
 static std::string infoRow(const char* label, const char* id, const std::string& value) {
-  return bw::nest("div", "hw_info_row", bw::array({
+  return bw::nest("div", "fb_info_row", bw::array({
       bw::taco("span", "bw_text_muted", label), bw::taco_id("span", id, value.c_str())}));
 }
 
 static std::string infoTaco() {
-  return bw::nest("div", "hw_info", bw::array({
-      infoRow("Network", "hw-ssid", esc(settings.ssid)),
-      infoRow("Address", "hw-ip", netIp().c_str()),
-      infoRow("mDNS", "hw-host", esc(settings.hostname + ".local")),
-      infoRow("Signal", "hw-rssi", "--"),
-      infoRow("Sensor", "hw-sensor", thermalStateText()),
-      infoRow("Uptime", "hw-up", "--"),
-      infoRow("Free heap", "hw-heap", "--"),
-      infoRow("Viewers", "hw-viewers", "--"),
-      infoRow("Firmware", "hw-fw", HW_NAME " " HW_VERSION " / bitwrench " BITWRENCH_EMBEDDED_VERSION),
+  return bw::nest("div", "fb_info", bw::array({
+      infoRow("Network", "fb-ssid", esc(settings.ssid)),
+      infoRow("Address", "fb-ip", netIp().c_str()),
+      infoRow("mDNS", "fb-host", esc(settings.hostname + ".local")),
+      infoRow("Signal", "fb-rssi", "--"),
+      infoRow("Sensor", "fb-sensor", thermalStateText()),
+      infoRow("Uptime", "fb-up", "--"),
+      infoRow("Free heap", "fb-heap", "--"),
+      infoRow("Viewers", "fb-viewers", "--"),
+      infoRow("Firmware", "fb-fw", FB_NAME " " FB_VERSION " / bitwrench " BITWRENCH_EMBEDDED_VERSION),
   }));
 }
 
 static std::string pageTaco() {
-  std::string navbar = bw::nest("nav", "bw_bccl_navbar bw_bccl_navbar_dark",
-      bw::nest("div", "bw_container", bw::taco_attr("a", "'href':'/','class':'bw_bccl_navbar_brand'", HW_NAME)));
+  std::string brand = bw::nest_attr("a", "'href':'./','class':'fb_brand'", bw::array({
+      bw::taco_attr("img", "'src':'logo.svg','alt':'','width':30,'height':30", ""),
+      bw::taco("span", FB_NAME)}));
+  std::string navbar = bw::nest("nav", "fb_topbar", bw::nest("div", "bw_bccl_container", brand));
 
-  std::string head = bw::nest("div", "hw_head", bw::array({
-      bw::taco("span", "bw_text_muted", "MLX90640 " "\xC2\xB7" " 32" "\xC3\x97" "24 thermal"),
-      bw::taco_attr("span", "'id':'hw-conn','class':'bw_bccl_badge bw_success'", "live")}));
+  std::string head = bw::nest("div", "fb_head", bw::array({
+      bw::taco("span", "bw_text_muted", "MLX90640 " "\xC2\xB7" " 32" "\xC3\x97" "24 thermal camera"),
+      bw::nest("div", "fb_head_right", bw::array({
+          bw::taco_attr("span", "'id':'fb-conn','class':'bw_bccl_badge bw_success'", "live"),
+          bw::taco_attr("button", "'class':'bw_bccl_btn bw_bccl_btn_sm bw_bccl_btn_outline bw_primary bw_act_theme',"
+                                  "'title':'Light or dark','aria-label':'Switch light or dark theme'", "\xE2\x97\x90")}))}));
 
-  std::string stage = bw::nest("div", "hw_stage", bw::array({
-      bw::taco_attr("canvas", "'id':'hw-canvas','width':32,'height':24", ""),
-      bw::taco("div", "hw_cross", ""),
-      bw::taco_attr("div", "'id':'hw-tip','class':'hw_tip'", "")}));
+  std::string stage = bw::nest("div", "fb_stage", bw::array({
+      bw::taco_attr("canvas", "'id':'fb-canvas','width':320,'height':240", ""),
+      bw::taco("div", "fb_cross", ""),
+      bw::taco_attr("div", "'id':'fb-tip','class':'fb_tip'", "")}));
 
   std::string viewer = card(nullptr, bw::array({
       stage,
-      bw::taco_attr("div", "'class':'hw_bar','id':'hw-bar'," + barStyle(), ""),
-      bw::nest("div", "hw_scale", bw::array({bw::taco_id("span", "hw-lo", "--"),
-                                              bw::taco_id("span", "hw-hi", "--")})),
-      bw::nest("div", "hw_tools", bw::array({
-          btn("Pause", "pause", false, "hw-pause"),
-          btn("Smooth: on", "smooth", false, "hw-smooth"),
+      bw::taco_attr("div", "'class':'fb_bar','id':'fb-bar'," + barStyle(), ""),
+      bw::nest("div", "fb_scale", bw::array({bw::taco_id("span", "fb-lo", "--"),
+                                              bw::taco_id("span", "fb-hi", "--")})),
+      bw::nest("div", "fb_tools", bw::array({
+          btn("Pause", "pause", false, "fb-pause"),
           btn("Save PNG", "save-png", false),
           btn("Save CSV", "save-csv", false)})),
   }));
 
-  std::string side = bw::nest("div", "hw_side", bw::array({
-      bw::nest("div", "hw_stats", bw::array({stat("Max " DEG "C", "hw-max"), stat("Center " DEG "C", "hw-ctr"),
-                                              stat("Min " DEG "C", "hw-min"), stat("Frames/s", "hw-fps")})),
-      card("Controls", bw::nest_attr("div", "'id':'hw-controls-slot'", controlsTaco())),
+  std::string side = bw::nest("div", "fb_side", bw::array({
+      bw::nest("div", "fb_stats", bw::array({stat("Max " DEG "C", "fb-max"), stat("Center " DEG "C", "fb-ctr"),
+                                              stat("Min " DEG "C", "fb-min"), stat("Frames/s", "fb-fps")})),
+      card("Controls", bw::nest_attr("div", "'id':'fb-controls-slot'", controlsTaco())),
       card("Device", infoTaco()),
   }));
 
@@ -236,11 +247,11 @@ static std::string pageTaco() {
 
 // After a settings change: re-mount the controls (active states) and restyle the bar.
 static std::string controlsMessage() {
-  return bwserve::batch({bwserve::mount("#hw-controls-slot", controlsTaco()),
-                         bwserve::patch_attr("hw-bar", "", barStyle())});
+  return bwserve::batch({bwserve::mount("#fb-controls-slot", controlsTaco()),
+                         bwserve::patch_attr("fb-bar", "", barStyle())});
 }
 
-void netSettingsChanged() { wantRemount = true; }
+void netSettingsChanged() { uiRev++; }
 
 // ---------------- frame streaming ----------------
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -260,15 +271,15 @@ static void base64(const uint8_t* in, size_t n, std::string& out) {
 // plus patches for every number that changed. bwserve.h has no builder for
 // `call`, so that op is composed here in the same relaxed form.
 static std::string frameMessage(const ThermalFrame& f) {
-  static int16_t cdeg[MLX_PIXELS];
+  int16_t cdeg[MLX_PIXELS];   // on the stack: the WiFi and USB streams run on different tasks
   for (int i = 0; i < MLX_PIXELS; i++) cdeg[i] = (int16_t)lroundf(f.t[i] * 100);  // little-endian
-  float lo, hi;
-  displayRange(lo, hi);
-  char head[200];
+  float lo = f.lo, hi = f.hi;
+  char head[220];
   snprintf(head, sizeof head,
            "r{'v':1,'type':'call','name':'thermal','args':[{'w':%d,'h':%d,'seq':%lu,'pal':'%s',"
-           "'lo':%.2f,'hi':%.2f,'px':'",
-           MLX_W, MLX_H, (unsigned long)f.seq, PALETTES[settings.palette % PALETTE_COUNT].name, lo, hi);
+           "'interp':'%s','lo':%.2f,'hi':%.2f,'px':'",
+           MLX_W, MLX_H, (unsigned long)f.seq, PALETTES[settings.palette % PALETTE_COUNT].name,
+           INTERP_NAMES[settings.interp % 3], lo, hi);
   std::string call(head);
   base64((const uint8_t*)cdeg, sizeof cdeg, call);
   call += "'}]}";
@@ -280,9 +291,9 @@ static std::string frameMessage(const ThermalFrame& f) {
   snprintf(fp, sizeof fp, "%.1f", f.fps);
   snprintf(l, sizeof l, "%.1f " DEG "C", lo);
   snprintf(h, sizeof h, "%.1f " DEG "C%s", hi, settings.rangeAuto ? "" : " (held)");
-  return bwserve::batch({call, bwserve::patch("hw-max", mx), bwserve::patch("hw-min", mn),
-                         bwserve::patch("hw-ctr", ct), bwserve::patch("hw-fps", fp),
-                         bwserve::patch("hw-lo", l), bwserve::patch("hw-hi", h)});
+  return bwserve::batch({call, bwserve::patch("fb-max", mx), bwserve::patch("fb-min", mn),
+                         bwserve::patch("fb-ctr", ct), bwserve::patch("fb-fps", fp),
+                         bwserve::patch("fb-lo", l), bwserve::patch("fb-hi", h)});
 }
 
 static std::string statusMessage() {
@@ -294,39 +305,58 @@ static std::string statusMessage() {
            (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
   snprintf(heap, sizeof heap, "%u KB", (unsigned)(ESP.getFreeHeap() / 1024));
   snprintf(viewers, sizeof viewers, "%u", (unsigned)events.count());
-  return bwserve::batch({bwserve::patch("hw-rssi", rssi), bwserve::patch("hw-up", up),
-                         bwserve::patch("hw-heap", heap), bwserve::patch("hw-viewers", viewers),
-                         bwserve::patch("hw-sensor", thermalStateText()),
-                         bwserve::patch("hw-ip", netIp().c_str())});
+  return bwserve::batch({bwserve::patch("fb-rssi", rssi), bwserve::patch("fb-up", up),
+                         bwserve::patch("fb-heap", heap), bwserve::patch("fb-viewers", viewers),
+                         bwserve::patch("fb-sensor", thermalStateText()),
+                         bwserve::patch("fb-ip", netIp().c_str())});
+}
+
+// ---------------- feeds: what each viewer should be sent next ----------------
+// The WiFi (SSE) stream and the USB serial stream are two transports for the
+// same messages; each keeps a UiFeed and asks for its next batch.
+
+void netPageMessages(std::vector<std::string>& out) {
+  out.push_back(bwserve::mount("#app", pageTaco()));
+  out.push_back(statusMessage());
+}
+
+void netFeed(UiFeed& fd, std::vector<std::string>& out) {
+  uint32_t now = millis();
+  if (fd.rev != uiRev) {
+    fd.rev = uiRev;
+    out.push_back(controlsMessage());
+  }
+  if (now - fd.lastFrame >= 1000 / WEB_STREAM_MAX_FPS) {
+    ThermalFrame* f = new ThermalFrame;
+    if (thermalCopy(*f, fd.seq)) {
+      fd.seq = f->seq;
+      fd.lastFrame = now;
+      out.push_back(frameMessage(*f));
+    }
+    delete f;
+  }
+  if (now - fd.lastStatus >= 2000) {
+    fd.lastStatus = now;
+    out.push_back(statusMessage());
+  }
 }
 
 static void webTask(void*) {
-  static ThermalFrame f;
-  uint32_t seq = 0, lastFrame = 0, lastStatus = 0;
+  UiFeed fd;
+  std::vector<std::string> msgs;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10));
-    uint32_t now = millis();
-    if (wantRemount) {
-      wantRemount = false;
-      if (events.count()) events.send(controlsMessage().c_str(), nullptr, now);
-    }
-    if (!events.count()) continue;
+    if (!events.count()) { fd.rev = uiRev; continue; }
     // Do not queue frames behind a slow browser: skip until it catches up.
     if (events.avgPacketsWaiting() > 3) continue;
-    if (now - lastFrame >= 1000 / WEB_STREAM_MAX_FPS && thermalCopy(f, seq)) {
-      seq = f.seq;
-      lastFrame = now;
-      events.send(frameMessage(f).c_str(), nullptr, now);
-    }
-    if (now - lastStatus >= 2000) {
-      lastStatus = now;
-      events.send(statusMessage().c_str(), nullptr, now);
-    }
+    msgs.clear();
+    netFeed(fd, msgs);
+    for (auto& m : msgs) events.send(m.c_str(), nullptr, millis());
   }
 }
 
 // ---------------- actions posted back by bw.actions ----------------
-static void handleAction(const char* body) {
+void netHandleAction(const char* body) {
   bw_action_t act;
   if (!bw_parse_action(body, &act)) return;
   const char* a = act.action;
@@ -336,6 +366,10 @@ static void handleAction(const char* body) {
     if (i < 0) return;
     settings.palette = i;
     displayInvalidatePalette();
+  } else if (strncmp(a, "interp-", 7) == 0) {
+    int i = interpIndex(a + 7);
+    if (i < 0) return;
+    settings.interp = i;
   } else if (strncmp(a, "rate-", 5) == 0) {
     int r = atoi(a + 5);
     if (r < 0 || r > 6) return;
@@ -350,6 +384,8 @@ static void handleAction(const char* body) {
       settings.rangeHi = ceilf(f.tmax);
     }
     settings.rangeAuto = false;
+  } else if (strcmp(a, "denoise") == 0) {
+    settings.denoise = !settings.denoise;
   } else if (strcmp(a, "flip-h") == 0) {
     settings.flipH = !settings.flipH;
   } else if (strcmp(a, "flip-v") == 0) {
@@ -410,7 +446,7 @@ void netBegin() {
     AsyncResponseStream* s = req->beginResponseStream("application/json");
     s->printf("{\"name\":\"%s\",\"version\":\"%s\",\"bitwrench\":\"%s\",\"ip\":\"%s\","
               "\"host\":\"%s\",\"sensor\":\"%s\",\"viewers\":%u,\"uptime\":%lu}",
-              HW_NAME, HW_VERSION, BITWRENCH_EMBEDDED_VERSION, netIp().c_str(),
+              FB_NAME, FB_VERSION, BITWRENCH_EMBEDDED_VERSION, netIp().c_str(),
               settings.hostname.c_str(), thermalStateText(), (unsigned)events.count(),
               (unsigned long)(millis() / 1000));
     req->send(s);
@@ -429,7 +465,7 @@ void netBegin() {
               char body[1024];
               memcpy(body, data, len);
               body[len] = '\0';
-              handleAction(body);
+              netHandleAction(body);
             });
   server.onNotFound([](AsyncWebServerRequest* req) { req->send(404, "text/plain", "not found"); });
   server.begin();
@@ -454,16 +490,16 @@ void netLoop() {
 // `ui` at the console: print the exact messages a browser receives, one per
 // line, so the page can be tested off-device by replaying them.
 void netDumpUi(Print& out) {
-  static ThermalFrame f;
-  thermalCopy(f, 0xFFFFFFFF);
-  out.printf("UI:%s\n", bwserve::mount("#app", pageTaco()).c_str());
-  out.printf("UI:%s\n", statusMessage().c_str());
-  out.printf("UI:%s\n", controlsMessage().c_str());
-  if (f.seq) out.printf("UI:%s\n", frameMessage(f).c_str());
+  std::vector<std::string> msgs;
+  netPageMessages(msgs);
+  UiFeed fd;
+  fd.rev = uiRev - 1;   // include the controls message too
+  netFeed(fd, msgs);
+  for (auto& m : msgs) out.printf("UI:%s\n", m.c_str());
 }
 
 void netPrintStatus(Print& out) {
-  out.printf("%s %s (bitwrench %s)\n", HW_NAME, HW_VERSION, BITWRENCH_EMBEDDED_VERSION);
+  out.printf("%s %s (bitwrench %s)\n", FB_NAME, FB_VERSION, BITWRENCH_EMBEDDED_VERSION);
   out.printf("  wifi:    %s  ssid=\"%s\"", netStateText(), settings.ssid.c_str());
   if (netIsConnected()) out.printf("  rssi=%d dBm", WiFi.RSSI());
   out.println();
@@ -471,9 +507,10 @@ void netPrintStatus(Print& out) {
     out.printf("  web:     http://%s/   http://%s.local/\n", netIp().c_str(), settings.hostname.c_str());
   out.printf("  viewers: %d\n", events.count());
   out.printf("  ble:     %s  (%s)\n", bleIsAdvertising() ? "advertising" : "off", bleName().c_str());
-  out.printf("  sensor:  %s  SDA=%d SCL=%d  rate=%g Hz  palette=%s  range=%s\n", thermalStateText(),
+  out.printf("  sensor:  %s  SDA=%d SCL=%d  rate=%g fps  palette=%s  interp=%s  denoise=%s  range=%s\n", thermalStateText(),
              thermalSda(), thermalScl(), rateHz(settings.rateIdx) / 2,
-             PALETTES[settings.palette % PALETTE_COUNT].name,
-             settings.rangeAuto ? "auto" : (String(settings.rangeLo, 1) + ".." + String(settings.rangeHi, 1)).c_str());
+             PALETTES[settings.palette % PALETTE_COUNT].name, INTERP_NAMES[settings.interp % 3],
+             settings.denoise ? "on" : "off", settings.rangeAuto ? "auto" : (String(settings.rangeLo, 1) + ".." + String(settings.rangeHi, 1)).c_str());
+  thermalPrintPerf(out);
   out.printf("  heap:    %u free, psram %u free\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getFreePsram());
 }

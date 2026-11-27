@@ -5,6 +5,7 @@
  *   1. at the device console:  ui      (copy the UI: lines into a file)
  *      or: pio device monitor | grep '^UI:' > capture.txt
  *   2. node tools/mock_device.js capture.txt [port]
+ *      (tools/fixtures/ui-capture.txt is a capture from a real camera)
  *   3. open http://localhost:8080/
  *
  * Lines are sent in order on connect; the last frame line (a batch carrying a
@@ -36,6 +37,7 @@ function shifted(msg, n) {
 const files = {
   '/index.html': ['web/index.html', 'text/html'],
   '/thermal.js': ['web/thermal.js', 'application/javascript'],
+  '/logo.svg': ['site/brand/logo.svg', 'image/svg+xml'],
   '/bitwrench.js': ['docs/vendor/bitwrench.umd.min.js', 'application/javascript'],
 };
 
@@ -60,4 +62,4 @@ http.createServer((req, res) => {
   if (!f) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': f[1] });
   res.end(fs.readFileSync(path.join(root, f[0])));
-}).listen(port, () => console.log('mock HeatWrench on http://localhost:' + port + '/'));
+}).listen(port, () => console.log('mock Firebrat on http://localhost:' + port + '/'));

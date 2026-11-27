@@ -52,7 +52,7 @@ static String jsonEsc(const String& s) {
 
 static String statusJson() {
   String ip = netIp();
-  String j = "{\"name\":\"" HW_NAME "\",\"fw\":\"" HW_VERSION "\",\"state\":\"";
+  String j = "{\"name\":\"" FB_NAME "\",\"fw\":\"" FB_VERSION "\",\"state\":\"";
   j += netStateText();
   j += "\",\"ssid\":\"" + jsonEsc(settings.ssid) + "\",\"ip\":\"" + ip + "\",\"host\":\"" +
        jsonEsc(settings.hostname) + "\"";
@@ -86,7 +86,7 @@ void bleBegin() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
   char n[24];
-  snprintf(n, sizeof n, HW_NAME "-%02X%02X", mac[4], mac[5]);
+  snprintf(n, sizeof n, FB_NAME "-%02X%02X", mac[4], mac[5]);
   name = n;
 
   BLEDevice::init(name.c_str());

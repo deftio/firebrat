@@ -6,4 +6,5 @@ void displayBegin();
 void displaySplash(const char* line1, const char* line2);
 void displayTask(void*);   // renders new frames and the side panel; run on core 1
 void displayInvalidatePalette();
-void displayRange(float& lo, float& hi);   // colour range currently in use
+uint32_t displayDrawUs();   // LCD: render time (interpolation + panel), microseconds, smoothed
+uint32_t displayPushUs();   // LCD: time to send the frame to the panel

@@ -1,120 +1,223 @@
-# HeatWrench
+<p align="center">
+  <img src="docs/img/logo.svg" width="120" height="120" alt="Firebrat logo: a cartoon firebrat insect coloured like a heat map">
+</p>
 
-A pocket thermal camera: an **MLX90640** (32×24 IR array) on a **LilyGO T-Display-S3**.
+<h1 align="center">Firebrat</h1>
 
-- Live false-colour view on the 320×170 LCD, with max / center / min temperatures.
-- A web UI served from the ESP32's flash and driven entirely from the device with
-  [bitwrench](https://github.com/deftio/bitwrench)'s server-driven protocol (bwserve over SSE).
-- WiFi setup from the USB serial console **or** from a Web Bluetooth page hosted on GitHub Pages.
+<p align="center">
+  <b>An open-source thermal camera you can build in an afternoon.</b><br>
+  An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).<br>
+  Watch the heat map on its screen, in a browser over WiFi, or in a browser over USB.
+</p>
 
-It is also a dogfood project for bitwrench's embedded side; findings go in [DOGFOOD.md](DOGFOOD.md).
+<p align="center">
+  <a href="https://deftio.github.io/firebrat/">Website</a> ·
+  <a href="https://deftio.github.io/firebrat/camera.html">USB camera</a> ·
+  <a href="https://deftio.github.io/firebrat/setup.html">WiFi setup</a> ·
+  <a href="#quick-start">Quick start</a>
+</p>
+
+![The Firebrat web UI in dark mode: a live thermal image with palette, interpolation and view controls, and max, center and min temperatures](docs/img/web-ui.png)
+
+## What you get
+
+| | |
+|---|---|
+| **On the device** | A live false-colour heat map on the 320×170 LCD, with max / center / min temperatures, a colour scale and a crosshair. |
+| **In a browser, over WiFi** | The camera serves its own web app. Open its address on any phone or laptop; several can watch at once, all in sync. |
+| **In a browser, over USB** | No WiFi needed: plug it into a computer and open the [USB camera page](https://deftio.github.io/firebrat/camera.html) in Chrome or Edge. |
+
+Plus: five palettes, nearest / bilinear / bicubic interpolation, a denoise filter, auto or held range, true full frames at up to 16 per second, and PNG and CSV snapshots.
+WiFi is set up from the USB console or from your phone over Bluetooth.
+The screen is optional, and the firmware also runs on screenless ESP32-S3 boards.
+
+The UI is built with [bitwrench.js](https://github.com/deftio/bitwrench).
+The name comes from the firebrat, a small insect that loves the heat.
+
+## Quick start
+
+1. **Connect** an MLX90640 breakout to either 4-pin connector on a LilyGO T-Display-S3.
+2. **Flash** with [PlatformIO](https://platformio.org/):
+   ```sh
+   git clone https://github.com/deftio/firebrat
+   cd firebrat
+   pio run -e t-display-s3 -t upload
+   ```
+   The heat map appears on the screen straight away.
+3. **Join WiFi.** Type `wifi "My Network" "my password"` in the console (`pio device monitor`),
+   or use the [WiFi setup page](https://deftio.github.io/firebrat/setup.html) on your phone.
+4. **Open** the address shown on the screen, or http://firebrat.local/.
 
 ## Hardware
 
 | Part | Notes |
 |------|-------|
-| LilyGO T-Display-S3 (ESP32-S3R8, 16 MB flash, 8 MB PSRAM) | ST7789 170×320 LCD on an 8-bit parallel bus |
-| MLX90640 breakout (Adafruit, Pimoroni, SparkFun...) | 3.3 V, I2C address 0x33 |
+| [LilyGO T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3) | ESP32-S3R8, 16 MB flash, 8 MB PSRAM, 1.9" 170×320 LCD. Any ESP32-S3 with 4 MB+ flash works for a build without a screen. |
+| MLX90640 breakout | 3.3 V, I2C address 0x33 (Adafruit, Pimoroni, SparkFun...). Choose 55° (BAA) for general use, or 110° (BAB) for wide scenes. |
+| JST-SH 4-pin cable | Qwiic / STEMMA QT style, or four jumper wires: 3V3, GND, SDA, SCL. |
+| USB-C cable | Power, flashing, the console and the USB view. |
 
-Plug the sensor into either 4-pin JST connector on the board (3V3, GND, and two GPIOs).
-At boot the firmware probes 18/17, 17/18, 43/44 and 44/43 for the MLX90640 at 0x33 and uses whichever answers.
-Type `status` at the console to see which pins it found.
-To fix the pins yourself, type `i2c <sda> <scl>`.
+**Wiring.** There's no configuration to do. At boot, Firebrat looks for the sensor on these SDA/SCL pins and uses whichever answers:
 
-Buttons:
+| SDA / SCL | Where |
+|-----------|-------|
+| 18 / 17 (and 17 / 18) | T-Display-S3 I2C connector |
+| 43 / 44 (and 44 / 43) | T-Display-S3 second connector |
+| 8 / 9 | Arduino's default `Wire` pins on generic ESP32-S3 boards |
+
+`status` shows the pins it found. To force others, type `i2c <sda> <scl>`; they are saved, and the board reboots.
+
+## Builds
+
+| Build | Command | Use it for |
+|-------|---------|------------|
+| `t-display-s3` (default) | `pio run -e t-display-s3 -t upload` | T-Display-S3 with its screen |
+| `t-display-s3-headless` | `pio run -e t-display-s3-headless -t upload` | T-Display-S3, screen off: web and USB only |
+| `esp32s3-headless` | `pio run -e esp32s3-headless -t upload` | Any ESP32-S3 board; no PSRAM needed |
+
+The web app is compiled into the firmware, so there is no filesystem image to upload.
+Headless builds use the board's native USB port for the console.
+
+## Watching
+
+### On the screen
 
 | Button | Short press | Long press (1.5 s) |
 |--------|-------------|--------------------|
-| BOOT (GPIO 0) | next palette | |
-| KEY (GPIO 14) | auto range / hold current range | open the BLE setup window for 5 min |
+| BOOT (GPIO 0) | Next palette | Next interpolation mode |
+| KEY (GPIO 14) | Auto range / hold the current range | Open Bluetooth WiFi setup for 5 minutes |
 
-## Build and flash
+The side panel shows max, center and min temperatures, the colour range, the frame rate, the interpolation mode, and the WiFi address (or the Bluetooth name while setup is open).
 
-[PlatformIO](https://platformio.org/) CLI or the VS Code extension:
+### In a browser over WiFi
 
-```sh
-pio run -t upload        # build and flash
-pio device monitor       # console at 115200
-```
+Open the address on the screen, or **http://firebrat.local/**. mDNS works on macOS, iOS, Linux and Windows 10+, but often not on Android.
+Every change made in one browser, or with the buttons, shows up everywhere straight away.
+The page starts in dark mode; the ◐ button switches to light, and the browser remembers your choice.
 
-`tools/embed_web.py` runs before every build and gzips `web/` into `include/web_assets.h`,
-so there is no filesystem image to upload.
+### In a browser over USB
 
-## Getting it onto WiFi
+Open **[deftio.github.io/firebrat/camera.html](https://deftio.github.io/firebrat/camera.html)** in Chrome or Edge on a desktop.
+Click *Connect over USB* and choose the camera's port. You get the same app as over WiFi, carried over the cable.
+Close any serial monitor first, because only one program can use the port at a time.
 
-### Option 1: USB console
+## WiFi setup
 
-Open any serial terminal at 115200 (`pio device monitor`, `screen`, or the Arduino IDE) and type:
+**From the console:**
 
 ```
 wifi "My Network" "my password"
 status
 ```
 
-The console:
+**From your phone, over Bluetooth:** open **[deftio.github.io/firebrat/setup.html](https://deftio.github.io/firebrat/setup.html)**.
+It works in Chrome or Edge on desktop or Android; on iOS, use the Bluefy browser.
+Connect to `Firebrat-XXXX`, scan, pick a network and enter the password. The page then shows the camera's address.
+
+For safety, the camera only accepts Bluetooth setup for 5 minutes after power-up, while WiFi is down or not set, or for 5 minutes after a long press on KEY (or `ble on`).
+The password can be written but never read back.
+
+## Image settings
+
+All of these can be set from the web app, the console or the buttons. They are saved in flash.
+
+| Setting | Options | Notes |
+|---------|---------|-------|
+| Palette | iron, rainbow, gray, hot, arctic | Iron is the default. |
+| Interpolation | nearest, bilinear, **bicubic** | How 32×24 is scaled up: 7× on the LCD, 10× in the browser. Nearest shows the real pixels; bicubic (Catmull-Rom) looks smoothest. |
+| Denoise | **on**, off | Removes the sensor's chess-pattern offset and averages jitter on still parts of the scene; moving parts update at once. It roughly halves the speckle. |
+| Range | **auto**, held | Auto follows the scene, smoothed and at least 3 °C wide. Held keeps the current range, for comparing scenes. |
+| Frame rate | 2, 4, 8, **16** fps | Always complete frames: the screen and browsers update only when both halves of a frame are in. 8 and 16 fps use 1 MHz I2C. Lower rates are less noisy (with denoise: about 0.27 °C frame-to-frame at 16 fps, 0.18 °C at 8). |
+| Flip | horizontal, vertical | To match how you mount the sensor. |
+
+Interpolation only changes the picture. Readouts, hover temperatures and CSV exports use the 32×24 values.
+
+## Console
+
+At 115200 baud on the USB port. Type `help` for this list.
 
 ```
 status                      WiFi, web, BLE and sensor state
 wifi <ssid> [password]      save WiFi and connect (quote names with spaces)
 wifi scan | wifi forget
-name <hostname>             mDNS name (default heatwrench -> http://heatwrench.local/)
-palette [iron|rainbow|gray|hot|arctic]
-rate [1|2|4|8]              full frames per second
+name <hostname>             mDNS name (default firebrat -> http://firebrat.local/)
+palette [name]              iron | rainbow | gray | hot | arctic
+interp [name]               nearest | bilinear | bicubic
+denoise on | off
+rate [fps]                  1 | 2 | 4 | 8 | 16
 range auto | range <lo> <hi>
 flip h | flip v
-frame                       dump the current frame as CSV
-ui                          print the bwserve messages the web UI receives
+frame                       print the current 32x24 frame as CSV (degrees C)
+ui                          print the UI messages a browser receives
 i2c scan | i2c <sda> <scl>
-ble on | ble off
+ble on | ble off            open or close the Bluetooth setup window
+stream on | off             send the web app over USB (used by the USB camera page)
 reboot
 ```
 
-### Option 2: Bluetooth, from the GitHub Pages site
+## How it works
 
-Open **`https://<user>.github.io/<repo>/setup.html`** (`docs/setup.html` in this repo) in Chrome or Edge,
-on desktop or Android. On iOS, use the Bluefy browser, because Safari has no Web Bluetooth.
-Click *Connect over Bluetooth*, pick `HeatWrench-XXXX`, scan, choose a network, and enter the password.
-The page then shows the camera's address as a link.
+The camera never sends HTML. Its web app is built with [bitwrench.js](https://github.com/deftio/bitwrench) using the bwserve protocol:
 
-The BLE service advertises only during a **setup window**:
-- while no WiFi is saved, or WiFi is not connected
-- for the first 5 minutes after boot
-- for 5 minutes after a long press on KEY, or `ble on` at the console
-
-Outside the window, nobody nearby can rewrite the WiFi settings. The password characteristic is write-only.
-
-To publish the pages, enable GitHub Pages on the repo: *Settings → Pages → Deploy from branch → `main` / `docs`*.
-
-## Web UI
-
-Browse to the IP shown on the LCD, or to `http://heatwrench.local/`.
+1. The page in flash is a small bootstrap: it loads bitwrench.js (also from flash) and connects.
+2. The firmware **mounts** the whole interface in one JSON message, composed in C++ with `bitwrench.h`.
+3. Each thermal frame is one more message: a `call` that hands the frame to the page's painter, plus `patch`es for the readouts.
+4. Buttons post their action names back. The camera applies them and updates every viewer, and the LCD.
 
 ```
-GET  /               -> /index.html: a bootstrap, about 15 lines
-GET  /bitwrench.js   -> bitwrench 2.1.16, gzipped, from flash
-GET  /thermal.js     -> the page-side canvas painter
-GET  /bw/events      SSE: the device mounts the whole UI, then streams frames
-POST /bw/events      bw_act_* button presses posted back by bw.actions
-GET  /api/frame      current frame as JSON (degrees C)
-GET  /api/status     device status as JSON
+{v:1, type:'batch', ops:[
+  {v:1, type:'call',  name:'thermal', args:[{w:32, h:24, pal:'iron', interp:'bicubic', lo:22.1, hi:30.3, px:'<base64>'}]},
+  {v:1, type:'patch', ref:'fb-max', text:'30.3'},
+  {v:1, type:'patch', ref:'fb-min', text:'22.2'}
+]}
 ```
 
-The device composes all of the UI in C++ (`bw::nest`, `bw::array`, `bwserve::mount`) and keeps it
-current with `patch` messages. Each frame is one `batch`: a `call` to the page's registered
-`thermal` remote, carrying the frame as base64 int16 centi-degrees, plus patches for the readouts.
-Code never crosses the wire, so `thermal.js` only knows how to paint pixels.
+The same messages travel over two transports:
 
-## Layout
+| | Camera side | Browser side |
+|---|---|---|
+| WiFi | Server-Sent Events on `GET /bw/events`; actions arrive by `POST /bw/events` | `bw.connect('/bw/events')` |
+| USB | `stream on` sends lines prefixed `UI:`; actions arrive as `act <json>` | Web Serial + `bw.apply()` |
+
+Other endpoints: `GET /api/frame` returns the current frame as JSON in °C, and `GET /api/status` returns device status.
+
+## Project layout
 
 ```
-src/            firmware (main, thermal, display, net, ble, cli, settings)
-web/            files served from flash (embedded at build time)
-docs/           GitHub Pages: landing page and the BLE setup page
-lib/bitwrench/  bitwrench 2.1.16 embedded headers (vendored, BSD-2-Clause)
-lib/Adafruit_MLX90640/  Adafruit MLX90640 1.1.1 (vendored, see its library.json)
-tools/          build helpers
+src/        firmware: thermal (sensor + denoise), display (LCD), net (WiFi, web, UI), ble, cli, settings
+web/        served from flash: index.html (bootstrap) and thermal.js (frame painter)
+site/       website sources: pages (bitwrench TACO), styles (CSS as data), scripts, logo
+docs/       the generated website (GitHub Pages), with vendored bitwrench.js
+lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
+tools/      embed_web.py, build_site.js, render_images.js, mock_device.js, fixtures/
 ```
+
+## Development
+
+| Task | Command |
+|------|---------|
+| Rebuild the website from `site/` | `node tools/build_site.js` |
+| Re-render website images | `node tools/render_images.js` (needs Playwright) |
+| Run the web app without hardware | `node tools/mock_device.js tools/fixtures/ui-capture.txt`, then open http://localhost:8080/ |
+| See what a browser receives | `ui` at the console |
+
+To publish the website, go to *Settings → Pages → Deploy from a branch → `main` / `/docs`*.
+Then submit `https://deftio.github.io/firebrat/sitemap.xml` in Google Search Console.
+
+Working with an AI coding agent? See [AGENTS.md](AGENTS.md). For a one-page summary for LLMs, see [llms.txt](llms.txt).
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| "MLX90640 not found" | Check 3V3 and GND, then run `i2c scan`; the sensor answers at 0x33. Set the pins with `i2c <sda> <scl>`. |
+| Speckled or noisy image | Make sure `denoise on` is set, try 8 fps rather than 16, and give the scene some contrast. A flat room is mostly noise. |
+| `firebrat.local` will not open | Use the IP address on the screen or from `status`; Android often lacks mDNS. |
+| The setup page cannot find the camera | The setup window has closed: long-press KEY, or type `ble on`. |
+| The USB camera page cannot open the port | Close the serial monitor or any other program using it. |
+| The image is mirrored | Run `flip h` / `flip v`, or use the Flip buttons. |
 
 ## Licence
 
-BSD-2-Clause, see [LICENSE](LICENSE). Vendored code keeps its own licence.
+BSD-2-Clause, see [LICENSE](LICENSE).
+Vendored code keeps its own licence: bitwrench (BSD-2-Clause), Adafruit MLX90640 (BSD) and the Melexis driver (Apache-2.0).

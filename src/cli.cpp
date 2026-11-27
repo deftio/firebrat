@@ -9,24 +9,30 @@
 #include "thermal.h"
 
 static String line;
+static bool streaming = false;   // USB viewer (docs/camera.html) attached
+static UiFeed usbFeed;
 static const int MAX_ARGS = 6;
 
 static void help() {
   Serial.println(F(
-      "HeatWrench console\n"
+      "Firebrat console\n"
       "  status                      show WiFi, web, BLE and sensor state\n"
       "  wifi <ssid> [password]      save WiFi and connect (quote names with spaces)\n"
       "  wifi scan                   list nearby networks\n"
       "  wifi forget                 erase saved WiFi\n"
-      "  name <hostname>             mDNS name (default heatwrench -> heatwrench.local)\n"
+      "  name <hostname>             mDNS name (default firebrat -> firebrat.local)\n"
       "  palette [name]              iron | rainbow | gray | hot | arctic\n"
-      "  rate [fps]                  full frames per second: 1 | 2 | 4 | 8 (16 = 1 MHz I2C)\n"
+      "  interp [name]               nearest | bilinear | bicubic\n"
+      "  denoise on | off            chess-pattern + temporal noise filter (default on)\n"
+      "  rate [fps]                  full frames per second: 1 | 2 | 4 | 8 | 16 (8+ use 1 MHz I2C)\n"
       "  range auto | <lo> <hi>      colour range in C\n"
       "  flip h | v                  mirror the image\n"
       "  frame                       print the current 32x24 frame as CSV (C)\n"
       "  ui                          print the bwserve messages the web UI receives\n"
       "  i2c scan | i2c <sda> <scl>  scan the bus, or set the MLX90640 pins and reboot\n"
       "  ble on | off                open or close the BLE setup window (5 min)\n"
+      "  stream on | off             send the web UI over this serial port (used by the\n"
+      "                              GitHub Pages camera page; Web Serial)\n"
       "  reboot"));
 }
 
@@ -79,6 +85,12 @@ static void cmdFrame() {
 }
 
 static void run(String& s) {
+  // `act <json>` carries a bw.actions post-back from the USB camera page.
+  // JSON has quotes and may have spaces, so it skips the tokenizer.
+  if (s.startsWith("act ")) {
+    netHandleAction(s.c_str() + 4);
+    return;
+  }
   String a[MAX_ARGS];
   int n = tokenize(s, a);
   if (!n) return;
@@ -102,6 +114,31 @@ static void run(String& s) {
       netSettingsChanged();
     }
     Serial.printf("palette: %s\n", PALETTES[settings.palette].name);
+  } else if (c == "interp") {
+    if (n == 2) {
+      int i = interpIndex(a[1].c_str());
+      if (i < 0) { Serial.println("use nearest, bilinear or bicubic"); return; }
+      settings.interp = i;
+      settingsSave();
+      netSettingsChanged();
+    }
+    Serial.printf("interp: %s\n", INTERP_NAMES[settings.interp % 3]);
+  } else if (c == "denoise") {
+    if (n == 2) {
+      settings.denoise = a[1] == "on";
+      settingsSave();
+      netSettingsChanged();
+    }
+    Serial.printf("denoise: %s\n", settings.denoise ? "on" : "off");
+  } else if (c == "stream" && n == 2) {
+    streaming = a[1] == "on";
+    if (streaming) {
+      // A fresh viewer: send the whole page, then frames from now on.
+      std::vector<std::string> msgs;
+      netPageMessages(msgs);
+      for (auto& m : msgs) Serial.printf("UI:%s\n", m.c_str());
+      usbFeed = UiFeed();
+    }
   } else if (c == "rate") {
     if (n == 2) {
       int i = rateIdxFromHz(a[1].toFloat() * 2);   // sub-page rate is twice the frame rate
@@ -148,22 +185,38 @@ static void run(String& s) {
 
 void cliBegin() { line.reserve(128); }
 
+static void streamTick() {
+  if (!streaming) return;
+  if (!Serial) { streaming = false; return; }   // host closed the port
+  static std::vector<std::string> msgs;
+  msgs.clear();
+  netFeed(usbFeed, msgs);
+  for (auto& m : msgs) {
+    Serial.print("UI:");
+    Serial.println(m.c_str());
+  }
+}
+
 void cliLoop() {
   while (Serial.available()) {
     char ch = Serial.read();
     if (ch == '\r' || ch == '\n') {
       if (line.length()) {
-        Serial.println();
+        if (!streaming) Serial.println();
         String cmd = line;
         line = "";
         run(cmd);
-        Serial.print("> ");
+        if (!streaming) Serial.print("> ");
       }
     } else if (ch == 8 || ch == 127) {
-      if (line.length()) { line.remove(line.length() - 1); Serial.print("\b \b"); }
-    } else if (line.length() < 200) {
+      if (line.length()) {
+        line.remove(line.length() - 1);
+        if (!streaming) Serial.print("\b \b");
+      }
+    } else if (line.length() < 1000) {
       line += ch;
-      Serial.print(ch);
+      if (!streaming) Serial.print(ch);   // no echo while streaming: keep UI: lines whole
     }
   }
+  streamTick();
 }

@@ -11,3 +11,6 @@ include/web_assets.h
 
 # OS cruft
 .DS_Store
+
+# Private working notes
+notes/

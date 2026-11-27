@@ -1,9 +1,21 @@
-// HeatWrench: build-time configuration for the LilyGO T-Display-S3.
+// Firebrat: build-time configuration.
+//
+// Build variants (see platformio.ini):
+//   FB_DISPLAY=1               LilyGO T-Display-S3 with its LCD (default)
+//   FB_DISPLAY=0               no screen: web UI and USB only
+//   FB_GENERIC_S3=1            any ESP32-S3 board (no T-Display-S3 pins assumed)
 #pragma once
 
-#define HW_NAME         "HeatWrench"
-#define HW_VERSION      "0.1.0"
-#define HW_HOSTNAME     "heatwrench"   // default mDNS name: http://heatwrench.local/
+#ifndef FB_DISPLAY
+#define FB_DISPLAY 1
+#endif
+#ifndef FB_GENERIC_S3
+#define FB_GENERIC_S3 0
+#endif
+
+#define FB_NAME         "Firebrat"
+#define FB_VERSION      "0.1.0"
+#define FB_HOSTNAME     "firebrat"   // default mDNS name: http://firebrat.local/
 
 // ---- T-Display-S3 (ST7789, 170x320, 8-bit parallel) ----
 #define PIN_POWER_ON    15   // must be HIGH for the LCD to run from battery
@@ -22,8 +34,12 @@
 #define PIN_LCD_WR      8
 #define PIN_LCD_RD      9
 
-#define PIN_BUTTON_1    0    // BOOT key: next palette
+#define PIN_BUTTON_1    0    // BOOT: short = next palette, long = next interpolation
+#if FB_GENERIC_S3
+#define PIN_BUTTON_2    -1   // generic boards: no second key
+#else
 #define PIN_BUTTON_2    14   // KEY: short = hold range, long = BLE setup window
+#endif
 #define PIN_BAT_VOLT    4
 
 // ---- MLX90640 on the Qwiic/STEMMA-QT style I2C connector ----
@@ -35,6 +51,6 @@
 #define MLX_PIXELS      (MLX_W * MLX_H)
 
 // ---- Behaviour ----
-#define WEB_STREAM_MAX_FPS   8        // cap for frames pushed to browsers
+#define WEB_STREAM_MAX_FPS   16       // cap for frames pushed to browsers (and over USB)
 #define BLE_BOOT_WINDOW_MS   (5UL * 60UL * 1000UL)   // BLE setup open after boot
 #define BLE_MANUAL_WINDOW_MS (5UL * 60UL * 1000UL)   // after long press / "ble on"

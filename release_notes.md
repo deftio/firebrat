@@ -4,15 +4,29 @@
 
 First version.
 
-- Live MLX90640 view on the T-Display-S3 LCD (bilinear 7x upscale, 5 palettes, auto or held range,
-  max / center / min readouts), at 1 to 8 frames/s.
+- Live MLX90640 view on the T-Display-S3 LCD (7x upscale, 5 palettes, auto or held range,
+  max / center / min readouts), at up to 16 full frames/s (default 16; screen and browsers update only on
+  complete frames). Measured on the board: 15.7 fps, 0 read errors; USB stream 15.8 fps, no skipped frames.
+- Interpolation modes nearest, bilinear and bicubic (Catmull-Rom, default), on the LCD and in the browser.
+- Denoise (on by default): removes the MLX90640 chess-pattern offset and applies a motion-adaptive temporal
+  filter, tuned per frame rate. Measured at 16 fps: speckle 0.87 -> 0.42 C, frame-to-frame 0.87 -> 0.27 C.
+- `status` reports frame timing, read errors and LCD render/push times.
+- I2C bus recovery and retries at boot, so the sensor is found after a reset in the middle of a transfer.
+- Firebrat brand: logo, dark theme by default (light is one click), on the device UI and the website.
+- Three builds: `t-display-s3` (screen), `t-display-s3-headless`, and `esp32s3-headless` (any ESP32-S3).
+- USB camera: `stream on` sends the web UI over the serial port; `docs/camera.html` shows it with
+  Web Serial, so no WiFi is needed.
+- GitHub Pages site generated from `site/` by `tools/build_site.js`: pre-rendered with bitwrench, with a
+  live demo replaying real frames, interpolation and palette comparisons, SEO metadata (description,
+  canonical, Open Graph, Twitter, JSON-LD), sitemap, web manifest, 404 page and llms.txt.
+- AGENTS.md for coding agents; llms.txt summary.
 - Web UI served from flash and driven entirely from the device over bitwrench's bwserve protocol (SSE).
   Includes PNG and CSV snapshot, hover temperatures, and palette, rate and flip controls synced with the LCD.
 - USB serial console for WiFi, palette, rate, range, I2C pins and diagnostics (`help`).
 - BLE WiFi provisioning, used by `docs/setup.html` (Web Bluetooth, GitHub Pages), open only during a setup window.
-- Auto-detects which connector the sensor is on (18/17 or 43/44).
+- Auto-detects which connector the sensor is on (18/17, 43/44, or 8/9 on generic boards).
 - `tools/mock_device.js` replays captured device messages to work on the web UI without hardware.
 - Vendored: bitwrench 2.1.16 embedded headers and browser bundle; Adafruit MLX90640 1.1.1, with its
   manifest trimmed to depend on Adafruit BusIO only.
 
-Contributors: written with Claude (Anthropic) as a coding assistant: firmware, web UI, setup page and docs.
+Contributors: written with Claude (Anthropic) as a coding assistant: firmware, web UI, GitHub Pages site and docs.

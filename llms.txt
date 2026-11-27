@@ -1,0 +1,32 @@
+# Firebrat
+
+> Firebrat is an open-source thermal camera: firmware that turns an MLX90640 thermal sensor (32×24 pixels, I2C) and a LilyGO T-Display-S3 or any ESP32-S3 board into a camera you can watch on its LCD, in a browser over WiFi, or in a browser over USB. Its web UI is built with bitwrench.js and driven from the device. Licence: BSD-2-Clause.
+
+Key facts:
+- Hardware: LilyGO T-Display-S3 (ESP32-S3R8, 170×320 ST7789 LCD) or any ESP32-S3 with 4 MB+ flash; MLX90640 at I2C address 0x33, probed on SDA/SCL 18/17, 43/44 and 8/9.
+- Builds (PlatformIO): `t-display-s3` (with screen), `t-display-s3-headless`, `esp32s3-headless`.
+- Up to 16 full frames/s (default; 32 Hz sensor refresh, 1 MHz I2C); palettes iron, rainbow, gray, hot, arctic; interpolation nearest, bilinear, bicubic (Catmull-Rom, default); denoise filter (chess-pattern removal + motion-adaptive temporal filter, on by default).
+- WiFi setup: USB console (`wifi "SSID" "password"`) or Web Bluetooth page; the BLE setup window is time-limited.
+- Web UI: the device sends bitwrench bwserve JSON messages (mount, patch, batch, call) over Server-Sent Events (`/bw/events`) or over USB serial (`stream on`, lines prefixed `UI:`); the page's `thermal` remote paints frames.
+- HTTP: `GET /api/frame` (JSON temperatures), `GET /api/status`.
+- The camera serves plain HTTP on the local network; the HTTPS website cannot reach it over WiFi, so the website offers a USB (Web Serial) viewer instead.
+
+## Docs
+
+- [README](https://github.com/deftio/firebrat/blob/main/README.md): hardware, wiring, builds, WiFi setup, console commands, protocol, troubleshooting
+- [Website](https://deftio.github.io/firebrat/): overview, live demo, interpolation and palette comparison, FAQ
+- [USB camera](https://deftio.github.io/firebrat/camera.html): Web Serial viewer for a camera plugged in over USB
+- [WiFi setup](https://deftio.github.io/firebrat/setup.html): Web Bluetooth provisioning page
+- [AGENTS.md](https://github.com/deftio/firebrat/blob/main/AGENTS.md): how the code is organised and how to change it
+
+## Source
+
+- [Firmware](https://github.com/deftio/firebrat/tree/main/src): main, thermal (sensor), display (LCD), net (WiFi, HTTP, SSE, UI composition), ble (provisioning), cli (USB console), settings
+- [Device web files](https://github.com/deftio/firebrat/tree/main/web): bootstrap page and the thermal painter
+- [Website sources](https://github.com/deftio/firebrat/tree/main/site): pages as bitwrench TACO, styles as data, page scripts
+
+## Optional
+
+- [bitwrench.js](https://github.com/deftio/bitwrench): the UI library and the bwserve protocol used by the camera
+- [MLX90640 datasheet (Melexis)](https://www.melexis.com/en/product/MLX90640/Far-Infrared-Thermal-Sensor-Array)
+- [LilyGO T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3)

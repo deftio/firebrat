@@ -1,7 +1,7 @@
 {
   "name": "Adafruit MLX90640",
   "version": "1.1.1",
-  "description": "Vendored copy of adafruit/Adafruit_MLX90640 1.1.1 (Adafruit wrapper BSD, see license.txt; Melexis driver Apache-2.0, see LICENSE). The upstream library.properties also depends on Adafruit Arcada, which only its examples use and which drags in about 50 libraries, so this manifest declares BusIO alone.",
+  "description": "Vendored copy of adafruit/Adafruit_MLX90640 1.1.1 (Adafruit wrapper BSD, see license.txt; Melexis driver Apache-2.0, see LICENSE). The upstream library.properties also depends on Adafruit Arcada, which only its examples use and which drags in about 50 libraries, so this manifest declares BusIO alone. One local change: MLX90640_GetFrameData() yields 1 ms between data-ready polls (marked 'Firebrat change' in utility/MLX90640_API.cpp).",
   "repository": { "type": "git", "url": "https://github.com/adafruit/Adafruit_MLX90640.git" },
   "license": "BSD-3-Clause AND Apache-2.0",
   "frameworks": "arduino",

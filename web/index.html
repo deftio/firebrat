@@ -1,17 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="bw_theme_alt">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HeatWrench</title>
+<meta name="theme-color" content="#0b0c10">
+<title>Firebrat thermal camera</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <script src="/bitwrench.js"></script>
+<script>
+  /* Same theme as the website (site/theme.js). Dark is the default; the light
+     palette is bitwrench's derived alternate, one class away. */
+  bw.loadStyles({ primary: '#e8590c', secondary: '#7a0f8a',
+    alternate: { primary: '#ff7a1a', secondary: '#c77dff', background: '#0b0c10', surface: '#15171d' } });
+  try { if (localStorage.getItem('fb-theme') === 'light') bw.setThemeMode('primary'); } catch (e) {}
+</script>
 <script src="/thermal.js"></script>
 </head>
 <body>
 <div id="app"></div>
 <script>
-  /* Everything you see is mounted and patched by the device over SSE. */
-  bw.loadStyles({ primary: '#e8590c', secondary: '#495057', mode: 'auto' });
+  /* Everything you see is mounted and patched by the camera over SSE. */
   bw.actions.enable();
   bw.connect('/bw/events');
 </script>

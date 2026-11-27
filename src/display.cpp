@@ -1,4 +1,6 @@
 #include "display.h"
+#include "config.h"
+#if FB_DISPLAY
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 #include "config.h"
@@ -78,25 +80,41 @@ static uint16_t lut[256];
 static volatile bool paletteDirty = true;
 static uint8_t lutFor = 255;
 
-// Bilinear sampling tables: for output column x, source index and weight.
-static uint8_t xi0[IMG_W], xi1[IMG_W], yi0[IMG_H], yi1[IMG_H];
-static uint8_t xw[IMG_W], yw[IMG_H];   // weight of the second sample, 0..255
+// Upscaling is separable with 4 taps per axis; nearest and bilinear just
+// leave some taps at weight 0. Rebuilt when the interpolation setting changes.
+struct Taps { uint8_t i[4]; float w[4]; };
+static Taps tx[IMG_W], ty[IMG_H];
+static uint8_t tapsFor = 255;
+
+static void buildAxis(Taps* t, int outN, int srcN) {
+  for (int o = 0; o < outN; o++) {
+    float f = (o + 0.5f) / SCALE - 0.5f;   // source coordinate of this output pixel's centre
+    int base = (int)floorf(f);
+    float u = f - base;
+    float w[4] = {0, 0, 0, 0};
+    switch (settings.interp) {
+      case 0: w[u < 0.5f ? 1 : 2] = 1; break;              // nearest
+      case 1: w[1] = 1 - u; w[2] = u; break;               // bilinear
+      default: {                                           // bicubic (Catmull-Rom)
+        float u2 = u * u, u3 = u2 * u;
+        w[0] = (-u3 + 2 * u2 - u) / 2;
+        w[1] = (3 * u3 - 5 * u2 + 2) / 2;
+        w[2] = (-3 * u3 + 4 * u2 + u) / 2;
+        w[3] = (u3 - u2) / 2;
+      }
+    }
+    for (int k = 0; k < 4; k++) {
+      int idx = base - 1 + k;
+      t[o].i[k] = idx < 0 ? 0 : idx >= srcN ? srcN - 1 : idx;
+      t[o].w[k] = w[k];
+    }
+  }
+}
 
 static void buildTables() {
-  for (int x = 0; x < IMG_W; x++) {
-    float f = (x + 0.5f) / SCALE - 0.5f;
-    if (f < 0) f = 0;
-    int i = (int)f;
-    if (i >= MLX_W - 1) { i = MLX_W - 2; f = MLX_W - 1; }
-    xi0[x] = i; xi1[x] = i + 1; xw[x] = (uint8_t)((f - i) * 255);
-  }
-  for (int y = 0; y < IMG_H; y++) {
-    float f = (y + 0.5f) / SCALE - 0.5f;
-    if (f < 0) f = 0;
-    int i = (int)f;
-    if (i >= MLX_H - 1) { i = MLX_H - 2; f = MLX_H - 1; }
-    yi0[y] = i; yi1[y] = i + 1; yw[y] = (uint8_t)((f - i) * 255);
-  }
+  buildAxis(tx, IMG_W, MLX_W);
+  buildAxis(ty, IMG_H, MLX_H);
+  tapsFor = settings.interp;
 }
 
 void displayInvalidatePalette() { paletteDirty = true; }
@@ -121,7 +139,7 @@ void displaySplash(const char* line1, const char* line2) {
   canvas.setTextDatum(middle_center);
   canvas.setFont(&fonts::FreeSansBold18pt7b);
   canvas.setTextColor(0xFD20);
-  canvas.drawString(HW_NAME, 160, 60);
+  canvas.drawString(FB_NAME, 160, 60);
   canvas.setFont(&fonts::Font2);
   canvas.setTextColor(TFT_LIGHTGREY);
   canvas.drawString(line1, 160, 105);
@@ -130,47 +148,36 @@ void displaySplash(const char* line1, const char* line2) {
   canvas.pushSprite(0, 0);
 }
 
-// Smoothed display range so auto-scaling does not flicker. The web view
-// uses the same numbers, so the browser and the LCD always agree.
-static volatile float viewLo = 20, viewHi = 35;
-
-void displayRange(float& lo, float& hi) {
-  if (settings.rangeAuto) { lo = viewLo; hi = viewHi; }
-  else { lo = settings.rangeLo; hi = settings.rangeHi < settings.rangeLo + 0.5f ? settings.rangeLo + 0.5f : settings.rangeHi; }
-}
+static volatile uint32_t drawUs = 0, pushUs = 0;
+uint32_t displayDrawUs() { return drawUs; }
+uint32_t displayPushUs() { return pushUs; }
 
 static void drawImage(const ThermalFrame& f) {
-  float lo, hi;
-  if (settings.rangeAuto) {
-    float tlo = f.tmin, thi = f.tmax;
-    if (thi - tlo < 2) { float m = (thi + tlo) / 2; tlo = m - 1; thi = m + 1; }
-    viewLo += (tlo - viewLo) * 0.3f;
-    viewHi += (thi - viewHi) * 0.3f;
-    lo = viewLo; hi = viewHi;
-  } else {
-    lo = settings.rangeLo; hi = settings.rangeHi;
-    if (hi - lo < 0.5f) hi = lo + 0.5f;
-  }
+  float lo = f.lo, hi = f.hi;
   float k = 255.0f / (hi - lo);
+  if (tapsFor != settings.interp) buildTables();
 
-  // Map every source pixel to 0..255 once, then interpolate bytes.
-  static uint8_t q[MLX_PIXELS];
-  for (int i = 0; i < MLX_PIXELS; i++) {
-    float v = (f.t[i] - lo) * k;
-    q[i] = v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v;
+  // Horizontal pass on the 24 source rows (values in 0..255 palette units),
+  // then the vertical pass straight into the sprite.
+  static float q[MLX_PIXELS];
+  static float (*hrow)[IMG_W] = nullptr;   // 21 KB, in PSRAM
+  if (!hrow) hrow = (float(*)[IMG_W])ps_malloc(sizeof(float) * MLX_H * IMG_W);
+  for (int i = 0; i < MLX_PIXELS; i++) q[i] = (f.t[i] - lo) * k;
+  for (int y = 0; y < MLX_H; y++) {
+    const float* r = q + y * MLX_W;
+    for (int x = 0; x < IMG_W; x++) {
+      const Taps& t = tx[x];
+      hrow[y][x] = r[t.i[0]] * t.w[0] + r[t.i[1]] * t.w[1] + r[t.i[2]] * t.w[2] + r[t.i[3]] * t.w[3];
+    }
   }
-
   uint16_t* buf = (uint16_t*)canvas.getBuffer();
   for (int y = 0; y < IMG_H; y++) {
-    const uint8_t* r0 = q + yi0[y] * MLX_W;
-    const uint8_t* r1 = q + yi1[y] * MLX_W;
-    uint16_t wy = yw[y];
+    const Taps& t = ty[y];
+    const float *r0 = hrow[t.i[0]], *r1 = hrow[t.i[1]], *r2 = hrow[t.i[2]], *r3 = hrow[t.i[3]];
     uint16_t* row = buf + (y + IMG_Y) * 320;
     for (int x = 0; x < IMG_W; x++) {
-      uint16_t wx = xw[x];
-      uint32_t a = r0[xi0[x]] * (255 - wx) + r0[xi1[x]] * wx;
-      uint32_t b = r1[xi0[x]] * (255 - wx) + r1[xi1[x]] * wx;
-      row[x] = lut[(a * (255 - wy) + b * wy) / 65025];
+      float v = r0[x] * t.w[0] + r1[x] * t.w[1] + r2[x] * t.w[2] + r3[x] * t.w[3];
+      row[x] = lut[v <= 0 ? 0 : v >= 255 ? 255 : (int)v];
     }
   }
 
@@ -219,7 +226,7 @@ static void drawSide(const ThermalFrame& f, bool haveFrame) {
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(TFT_DARKGREY);
   canvas.setCursor(SIDE_X, 140);
-  canvas.printf("%s %.1ffps", PALETTES[settings.palette % PALETTE_COUNT].name, f.fps);
+  canvas.printf("%.1ffps %s", f.fps, INTERP_NAMES[settings.interp % 3]);
   canvas.setCursor(SIDE_X, 151);
   canvas.setTextColor(netIsConnected() ? TFT_GREEN : bleIsAdvertising() ? TFT_CYAN : TFT_ORANGE);
   canvas.print(netStatusLine());
@@ -262,11 +269,27 @@ void displayTask(void*) {
     uint32_t now = millis();
     if (fresh || now - lastSide > 500) {
       lastSide = now;
+      uint32_t t0 = micros();
       if (thermalState() == SensorState::Running && have) drawImage(f);
       else drawNoSensor();
       drawSide(f, have);
+      uint32_t t1 = micros();
       canvas.pushSprite(0, 0);
+      uint32_t t2 = micros();
+      drawUs = (drawUs * 7 + (t1 - t0)) / 8;
+      pushUs = (pushUs * 7 + (t2 - t1)) / 8;
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
+
+#else  // !FB_DISPLAY: no screen, keep the calls harmless
+
+void displayBegin() {}
+void displaySplash(const char*, const char*) {}
+void displayTask(void*) { vTaskDelete(nullptr); }
+void displayInvalidatePalette() {}
+uint32_t displayDrawUs() { return 0; }
+uint32_t displayPushUs() { return 0; }
+
+#endif  // FB_DISPLAY

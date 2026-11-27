@@ -64,6 +64,9 @@ int Adafruit_MLX90640::MLX90640_GetFrameData(uint8_t slaveAddr, uint16_t *frameD
 #ifdef MLX90640_DEBUG
 	Serial.printf("ready status: 0x%x\n", dataReady);
 #endif
+        // Firebrat change: yield while the sensor is still measuring, instead of
+        // polling the bus flat out, so other tasks on this core (the LCD) can run.
+        if (dataReady == 0) delay(1);
     }
 
     while(dataReady != 0 && cnt < 5)

@@ -1,6 +1,8 @@
 // WiFi, mDNS, HTTP + SSE (bitwrench) and BLE provisioning.
 #pragma once
 #include <Arduino.h>
+#include <string>
+#include <vector>
 
 // ---- WiFi / web (net.cpp) ----
 void netBegin();
@@ -16,6 +18,14 @@ void netSettingsChanged();            // re-mount device-owned controls in brows
 int netClientCount();
 void netPrintStatus(Print& out);
 void netDumpUi(Print& out);          // print the bwserve messages a browser receives
+void netHandleAction(const char* body);   // a bw.actions post-back, from HTTP or USB
+
+// A viewer's position in the stream (one per SSE stream, one for USB serial).
+struct UiFeed {
+  uint32_t seq = 0, lastFrame = 0, lastStatus = 0, rev = 0;
+};
+void netPageMessages(std::vector<std::string>& out);   // full page: send on connect
+void netFeed(UiFeed& fd, std::vector<std::string>& out);   // what this viewer needs now
 
 // ---- BLE provisioning (ble.cpp) ----
 void bleBegin();
