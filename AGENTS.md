@@ -79,7 +79,7 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
   changes gated by the setup window) and PRIVACY.md (no telemetry, nothing leaves the network) must stay true.
   If a change affects either, update the file in the same change.
 - **Git:** do not commit, push or tag unless the maintainer asks. No AI attribution trailers in commits;
-  AI help is credited in `release_notes.md`. Never commit `.claude/` or `notes/`.
+  AI help is credited in `CHANGELOG.md` (Contributors). Never commit `.claude/` or `notes/`.
 
 ## Tasks and cores
 

@@ -55,7 +55,7 @@ test('the version is the same everywhere', () => {
   for (const f of ['docs/index.html', 'docs/camera.html', 'docs/setup.html', 'docs/docs.html', 'docs/404.html'])
     assert.ok(read(f).includes(`v${v}`), `${f} shows v${v}`);
   assert.ok(read('README.md').includes(`version-${v}-`), 'README badge');
-  assert.match(read('release_notes.md'), new RegExp(`## ${v.replace(/\./g, '\\.')}`));
+  assert.match(read('CHANGELOG.md'), new RegExp(`## v${v.replace(/\./g, '\\.')}`));
 });
 
 test('theme seeds match between the camera page and the website', () => {

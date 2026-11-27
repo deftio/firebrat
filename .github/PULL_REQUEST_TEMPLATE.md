@@ -13,4 +13,4 @@
 - [ ] Tested on hardware, if it touches the firmware (`make test-hw` with a camera on USB)
 - [ ] Anything listed under "Keep in step" in AGENTS.md is updated in every place
 - [ ] Docs updated if behaviour changed (README.md, the website in `docs/`)
-- [ ] An entry in `release_notes.md`
+- [ ] An entry in `CHANGELOG.md`

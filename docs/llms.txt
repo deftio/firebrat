@@ -25,6 +25,7 @@ Key facts:
 - [AGENTS.md](https://github.com/deftio/firebrat/blob/main/AGENTS.md): how the code is organised and how to change it
 - [Docs page](https://deftio.github.io/firebrat/docs.html): the README rendered on the website
 - [CONTRIBUTING.md](https://github.com/deftio/firebrat/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/deftio/firebrat/blob/main/SECURITY.md), [PRIVACY.md](https://github.com/deftio/firebrat/blob/main/PRIVACY.md)
+- [CHANGELOG.md](https://github.com/deftio/firebrat/blob/main/CHANGELOG.md): changes per version; [releases](https://github.com/deftio/firebrat/releases)
 
 ## Source
 
