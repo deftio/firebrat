@@ -21,8 +21,8 @@ and in the web UI.
 ### Contributors
 
 - M. A. Chatterjee ([@deftio](https://github.com/deftio)): review and release.
-- Claude (Anthropic), working in Claude Code: the Docs page change, the version bump, and the upstream issues
-  this work turned up in bitwrench, xelp and quikdown.
+- Claude (Anthropic), working in Claude Code: the Docs page change, the pinned GoatCounter setup and its privacy and
+  security notes, the version bump, and the upstream issues this work turned up in bitwrench, xelp and quikdown.
 
 ## v0.1.0 (2026-11-27)
 
