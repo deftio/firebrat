@@ -4,6 +4,22 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.3 (2026-11-28)
+
+No firmware or website changes since v0.1.2; this release only bumps the version.
+
+- **Which image to flash.** Each release has two firmware images:
+  - `-upgrade.bin` goes at `0x10000` and keeps the camera's saved WiFi and settings.
+  - `-full.bin` goes at `0x0` and is for new boards only.
+
+  Don't upgrade a camera with the v0.1.0 or v0.1.1 images. They are full images, and they erase its saved WiFi and
+  settings (see v0.1.2, Fixed).
+
+### Contributors
+
+- M. A. Chatterjee ([@deftio](https://github.com/deftio)): release.
+- Claude (Anthropic), working in Claude Code: the version bump and these notes.
+
 ## v0.1.2 (2026-11-28)
 
 ### Fixed

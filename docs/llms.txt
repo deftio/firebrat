@@ -14,7 +14,7 @@ Key facts:
 
 - Tests: `make test` (C++ imaging core natively with Unity, JS painter/protocol/site/consistency with node:test, Python host tool with unittest); `make test-hw` against a camera on USB. CI on every push.
 - Security: no authentication or TLS on the local web app and Bluetooth view; WiFi changes only during a Bluetooth setup window; no telemetry (see SECURITY.md, PRIVACY.md).
-- Version 0.1.2, BSD-2-Clause.
+- Version 0.1.3, BSD-2-Clause.
 
 ## Docs
 
