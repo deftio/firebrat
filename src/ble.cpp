@@ -17,7 +17,7 @@
 #include "net.h"
 #include "settings.h"
 
-// Keep in step with docs/setup.html.
+// Keep in step with docs/setup.js and docs/camera.js.
 #define SVC_UUID    "8f3c0001-5a1e-4c2b-9d7e-6a7b48e1c0de"
 #define CH_SSID     "8f3c0002-5a1e-4c2b-9d7e-6a7b48e1c0de"   // write
 #define CH_PASS     "8f3c0003-5a1e-4c2b-9d7e-6a7b48e1c0de"   // write only, never readable
@@ -52,9 +52,12 @@ static uint32_t windowUntil = 0;
 static String pendingSsid, pendingPass;
 static volatile bool doConnect = false, doForget = false, doScan = false, scanning = false;
 static volatile bool statusDirty = false;
+static volatile bool refused = false;   // a setup write arrived while the window was closed
+static bool lastWindow = false;
 
 const String& bleName() { return name; }
-bool bleIsAdvertising() { return advertising || central; }
+bool bleIsAdvertising() { return advertising && !central; }
+bool bleIsConnected() { return central; }
 bool bleIsStreaming() { return streamOn && central; }
 void bleNotifyStatus() { statusDirty = true; }
 void bleOpenWindow(uint32_t ms) { windowUntil = millis() + ms; }
@@ -74,13 +77,17 @@ static String jsonEsc(const String& s) {
   return o;
 }
 
-static String statusJson() {
+static String statusJson(bool refusedNow = false) {
   String ip = netIp();
   String j = "{\"name\":\"" FB_NAME "\",\"fw\":\"" FB_VERSION "\",\"state\":\"";
   j += netStateText();
   j += "\",\"ssid\":\"" + jsonEsc(settings.ssid) + "\",\"ip\":\"" + ip + "\",\"host\":\"" +
        jsonEsc(settings.hostname) + "\"";
   if (scanning) j += ",\"scanning\":true";
+  // The setup page checks this before Save, Scan and Forget, and `refused` tells it
+  // a write was dropped because the window was closed (it used to fail silently).
+  j += windowOpen() ? ",\"setup\":true" : ",\"setup\":false";
+  if (refusedNow) j += ",\"refused\":true";
   j += "}";
   return j;
 }
@@ -96,7 +103,7 @@ class ServerCb : public BLEServerCallbacks {
 
 class WriteCb : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
-    if (!windowOpen()) return;
+    if (!windowOpen()) { refused = true; statusDirty = true; return; }
     String v = String(c->getValue().c_str());
     String uuid = String(c->getUUID().toString().c_str());
     if (uuid == CH_SSID) pendingSsid = v;
@@ -327,9 +334,14 @@ void bleLoop() {
   portEXIT_CRITICAL(&actMux);
   if (act.length()) netHandleAction(act.c_str());
 
+  bool w = windowOpen();
+  if (w != lastWindow) { lastWindow = w; statusDirty = true; }   // the page shows whether setup is open
+
   if (statusDirty) {
     statusDirty = false;
-    String j = statusJson();
+    bool r = refused;   // reported once
+    refused = false;
+    String j = statusJson(r);
     chStatus->setValue(j.c_str());
     if (central) chStatus->notify();
   }

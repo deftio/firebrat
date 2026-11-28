@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en" class="bw_theme_alt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Firebrat works: USB, WiFi and Bluetooth, one device-driven UI</title>
+<meta name="description" content="Inside the Firebrat thermal camera: setup, the console, and how one UI composed on the ESP32 reaches the screen, a browser over WiFi, USB serial and Bluetooth.">
+<link rel="canonical" href="https://deftio.github.io/firebrat/how-it-works.html">
+<meta name="robots" content="index,follow">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0c10">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Firebrat">
+<meta property="og:title" content="How Firebrat works">
+<meta property="og:description" content="Inside the Firebrat thermal camera: setup, the console, and how one UI composed on the ESP32 reaches the screen, a browser over WiFi, USB serial and Bluetooth.">
+<meta property="og:url" content="https://deftio.github.io/firebrat/how-it-works.html">
+<meta property="og:image" content="https://deftio.github.io/firebrat/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Firebrat logo next to a thermal image of a hand">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How Firebrat works">
+<meta name="twitter:description" content="Inside the Firebrat thermal camera: setup, the console, and how one UI composed on the ESP32 reaches the screen, a browser over WiFi, USB serial and Bluetooth.">
+<meta name="twitter:image" content="https://deftio.github.io/firebrat/img/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How Firebrat works",
+ "description": "Setup, connectivity and the device-driven UI of the Firebrat thermal camera: on-device screen, WiFi web app, USB serial and Bluetooth LE.",
+ "url": "https://deftio.github.io/firebrat/how-it-works.html", "image": "https://deftio.github.io/firebrat/img/connections.svg",
+ "about": {"@type": "SoftwareSourceCode", "name": "Firebrat", "codeRepository": "https://github.com/deftio/firebrat", "license": "https://opensource.org/licenses/BSD-2-Clause"},
+ "author": {"@type": "Person", "name": "M. A. Chatterjee", "url": "https://github.com/deftio"}}
+</script>
+<script src="vendor/bitwrench.umd.min.js"></script>
+<script src="site.js"></script>
+<script data-goatcounter="https://deftio.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js"
+        crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
+</head>
+<body>
+
+<header class="fb_topnav">
+  <nav class="fb_topnav_in" aria-label="Main">
+    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.2</span></a>
+    <div class="fb_tabs">
+      <a href="./" class="fb_tab">Home</a>
+      <a href="camera.html" class="fb_tab">Live camera</a>
+      <a href="setup.html" class="fb_tab">WiFi setup</a>
+      <a href="how-it-works.html" class="fb_tab fb_active" aria-current="page">How it works</a>
+      <a href="docs.html" class="fb_tab">Docs</a>
+    </div>
+    <div class="fb_topnav_right">
+      <a href="https://github.com/deftio/firebrat" class="fb_icon_btn" title="Source on GitHub" aria-label="Source on GitHub"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+      <button type="button" class="fb_icon_btn bw_act_theme" title="Light or dark" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </div>
+  </nav>
+</header>
+
+<div class="fb_pagehead">
+  <div class="fb_pagehead_in">
+    <h1>How it works</h1>
+    <p>Firebrat is a small thermal camera with a lot of ways in: its own screen and buttons, a USB cable, your WiFi and Bluetooth. This page explains how each one works, how you set the camera up, and how one interface, composed on the camera, reaches every screen.</p>
+  </div>
+</div>
+
+<main class="fb_main fb_docs">
+  <nav class="fb_toc" aria-label="On this page">
+    <div>
+      <div class="fb_toc_title">On this page</div>
+      <a href="#overview">The big picture</a>
+      <a href="#ways-in">Every way in</a>
+      <a href="#inside">Inside the camera</a>
+      <a href="#setup">First-time setup</a>
+      <a href="#wifi">WiFi: the web app</a>
+      <a href="#usb">USB: console, live view, host CLI</a>
+      <a href="#bluetooth">Bluetooth: setup, live view, console</a>
+      <a href="#ui">One UI, sent as data</a>
+      <a href="#settings">Settings and what persists</a>
+      <a href="#security">Security in one paragraph</a>
+      <a href="#code">Where it lives in the code</a>
+    </div>
+  </nav>
+
+  <article class="fb_doc">
+
+<h2 id="overview">The big picture</h2>
+<p>The camera reads a 32×24 grid of temperatures from an MLX90640 sensor up to 16 times a second, cleans it up (denoise, median) and keeps the newest frame in memory. Four readers take frames from there, each at its own pace: the LCD, the WiFi web app, the USB stream and the Bluetooth stream.</p>
+<p>The unusual part is the interface. The camera doesn't serve pages that contain its controls. It <strong>builds the interface itself</strong>, in C++, and sends it as JSON messages that <a href="https://github.com/deftio/bitwrench">bitwrench.js</a> turns into the page. Because the interface is just messages, the same one travels over WiFi, a USB cable or Bluetooth, and a web page that knows nothing about the firmware version can show it.</p>
+<img src="img/connections.svg" class="fb_diagram" width="960" height="400" loading="lazy" alt="Diagram: the camera in the middle with its screen and buttons; a USB cable carrying the console, the live stream and the host CLI; WiFi carrying the web app and the HTTP API; Bluetooth carrying WiFi setup, the live stream and a console.">
+
+<h2 id="ways-in">Every way in</h2>
+<table>
+  <thead><tr><th>Way in</th><th>What you get</th><th>What you need</th><th>Where the UI comes from</th></tr></thead>
+  <tbody>
+    <tr><td>The camera itself</td><td>Live heat map, max / centre / min, network status; buttons for palette, interpolation, range hold and Bluetooth setup</td><td>Nothing</td><td>Drawn by the firmware on the LCD</td></tr>
+    <tr><td>WiFi web app</td><td>The full UI: controls, image-quality sliders, snapshots, recording, hover temperatures</td><td>The camera on your WiFi; any browser on the same network</td><td>Served from the camera's flash; controls sent by the camera</td></tr>
+    <tr><td>WiFi HTTP API</td><td><code>/api/frame</code> (temperatures in °C as JSON), <code>/api/status</code></td><td>Same network; curl, a script</td><td>Plain JSON</td></tr>
+    <tr><td>USB console</td><td>Every setting and diagnostic as typed commands (<code>help</code>)</td><td>A cable and any serial terminal at 115200</td><td>The camera's console (xelp)</td></tr>
+    <tr><td>USB live view</td><td>The same full UI as WiFi, with no network</td><td>A cable and Chrome or Edge (Web Serial)</td><td><a href="camera.html">camera.html</a> on this site; controls sent by the camera over the cable</td></tr>
+    <tr><td>Host CLI</td><td>Snapshots and recordings as PNG, CSV and JSON on your computer</td><td>A cable and Python with pyserial</td><td><code>tools/firebrat.py</code></td></tr>
+    <tr><td>Bluetooth WiFi setup</td><td>Give the camera your WiFi; scan; forget</td><td>Chrome or Edge (desktop, Android), or Bluefy on iOS</td><td><a href="setup.html">setup.html</a> on this site</td></tr>
+    <tr><td>Bluetooth live view</td><td>The same full UI, with no WiFi and no cable (up to about 15 fps)</td><td>Web Bluetooth (as above)</td><td><a href="camera.html">camera.html</a>; controls sent by the camera over Bluetooth</td></tr>
+    <tr><td>Bluetooth console</td><td>The same commands as the USB console</td><td>Any BLE terminal app (nRF Connect, Bluefruit Connect, Serial Bluetooth Terminal)</td><td>The camera's second console</td></tr>
+  </tbody>
+</table>
+
+<h2 id="inside">Inside the camera</h2>
+<h3>At power-up</h3>
+<ol>
+  <li>Settings load from flash: WiFi, hostname, palette, frame rate, denoise and the rest.</li>
+  <li>The screen shows a splash.</li>
+  <li>The sensor is found. The camera tries the I2C pin pairs it knows (the T-Display-S3's connectors, then common generic pins), recovers the bus first in case a reset interrupted a transfer, and remembers the pins that worked.</li>
+  <li>WiFi starts if a network is saved. The camera keeps retrying in the background if it can't connect.</li>
+  <li>Bluetooth starts advertising as <code>Firebrat-XXXX</code> (the last four hex digits of its address). It stays discoverable whenever no phone or computer is connected to it.</li>
+  <li>Both consoles start, USB and Bluetooth, with the same commands.</li>
+</ol>
+<h3>Tasks and cores</h3>
+<p>The ESP32-S3 has two cores. The work is split so that a slow reader never holds up the others:</p>
+<table>
+  <thead><tr><th>Task</th><th>Core</th><th>Job</th></tr></thead>
+  <tbody>
+    <tr><td>Sensor</td><td>1</td><td>Read both half-frames over I2C (1 MHz at 8 and 16 fps), fix the chess pattern, denoise, median, publish the frame</td></tr>
+    <tr><td>LCD</td><td>1</td><td>Upscale 7× (nearest, bilinear or bicubic) and draw, about 14 ms render and 18 ms push per frame</td></tr>
+    <tr><td>USB stream</td><td>1</td><td>The live UI over the cable, while <code>stream on</code></td></tr>
+    <tr><td>Main loop</td><td>1</td><td>Consoles, buttons, WiFi and Bluetooth bookkeeping, saving settings</td></tr>
+    <tr><td>Web</td><td>0</td><td>The live UI to every browser on WiFi</td></tr>
+    <tr><td>Bluetooth</td><td>0</td><td>The live UI and console output over Bluetooth</td></tr>
+  </tbody>
+</table>
+<p>Each stream sends only the <strong>newest</strong> frame when it is ready for one, never a queue. A slow Bluetooth link simply shows fewer frames, and can't make USB or WiFi skip any.</p>
+
+<h2 id="setup">First-time setup</h2>
+<p>Out of the box the camera already works on its own screen. To use it in a browser over WiFi, it needs your network name and password. There are three ways to give them to it:</p>
+<ol>
+  <li><strong>Bluetooth, from this site:</strong> open <a href="setup.html">WiFi setup</a> in Chrome or Edge, click Connect, pick your network, enter the password, Save. The page then shows the camera's address.</li>
+  <li><strong>USB console:</strong> plug in, open a serial terminal at 115200 and type <code>wifi "My Network" "my password"</code>. Quotes allow spaces.</li>
+  <li><strong>Bluetooth console:</strong> the same <code>wifi</code> command from a BLE terminal app, while the setup window is open.</li>
+</ol>
+<p>Once it joins, the camera shows its IP address and <code>firebrat.local</code> on its screen. Open either in a browser on the same network. The hostname can be changed with <code>name</code>.</p>
+<h3>The setup window</h3>
+<p>Anyone nearby can see the camera over Bluetooth, but it only accepts WiFi changes (save, scan, forget) during its <strong>setup window</strong>. The window is open:</p>
+<ul>
+  <li>while no WiFi is saved, or while the camera is not connected to its WiFi;</li>
+  <li>for 5 minutes after power-up;</li>
+  <li>for 5 minutes after a long press on the KEY button, or <code>ble on</code> at the USB console.</li>
+</ul>
+<p>Outside the window, the camera refuses those writes and its Bluetooth status says so (<code>"setup": false</code>, then <code>"refused": true</code>). The setup page tells you to long-press KEY rather than doing nothing. The password can be written but never read back. To remove saved WiFi, use <em>Forget saved WiFi</em> on the setup page (during the window) or <code>wifi forget</code> at the USB console.</p>
+
+<h2 id="wifi">WiFi: the web app</h2>
+<p>On your network the camera is a small web server. Everything it serves is in flash, gzipped, with no file system:</p>
+<table>
+  <thead><tr><th>Request</th><th>What the camera sends</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /</code></td><td>A redirect to <code>/index.html</code>: a 27-line bootstrap page</td></tr>
+    <tr><td><code>GET /bitwrench.js</code></td><td>bitwrench.js, 47 KB gzipped, cached by the browser for a year</td></tr>
+    <tr><td><code>GET /thermal.js</code>, <code>/img/logo.svg</code></td><td>The frame painter (the same file this site uses) and the logo</td></tr>
+    <tr><td><code>GET /bw/events</code></td><td>The live UI as Server-Sent Events: the whole page first, then updates</td></tr>
+    <tr><td><code>POST /bw/events</code></td><td>Button and slider actions coming back from the page</td></tr>
+    <tr><td><code>GET /api/frame</code></td><td>The current frame: 768 temperatures in °C, as JSON</td></tr>
+    <tr><td><code>GET /api/status</code></td><td>Name, versions, IP, sensor state, number of viewers, uptime</td></tr>
+  </tbody>
+</table>
+<p>What happens when you open the camera in a browser:</p>
+<ol>
+  <li>The bootstrap page loads bitwrench.js and the painter, sets the theme and calls <code>bw.connect('/bw/events')</code>.</li>
+  <li>The camera answers with one <code>mount</code> message: the whole interface (top bar, image, controls, image-quality card, info panel), composed in C++.</li>
+  <li>Then, for every frame, one <code>batch</code> message: a <code>call</code> that hands the frame to the page's painter, plus <code>patch</code>es for the max / centre / min readouts. Status (WiFi signal, heap, viewers) follows every 2 seconds.</li>
+  <li>When you press a button, bitwrench posts a small event naming its action (for example <code>pal-iron</code>, from the button's <code>bw_act_pal-iron</code> class) back to <code>/bw/events</code>. The camera applies it, saves it, redraws its own screen, and sends the updated controls to <em>every</em> browser. All viewers stay in sync.</li>
+</ol>
+<p>If a browser falls behind, the camera skips frames for it instead of queueing them.</p>
+
+<h2 id="usb">USB: console, live view, host CLI</h2>
+<p>The USB cable is one serial port (the ESP32-S3's built-in USB) at 115200. Only one program can open it at a time, so close any serial monitor before using the live view or the host CLI.</p>
+<h3>The console</h3>
+<p>Type <code>help</code> for the list. The console runs on <a href="https://github.com/deftio/xelp">xelp</a>, with line editing, history, quoted arguments, <code>;</code> to chain commands, and a 256-byte line. The commands cover everything the web UI can do, and more:</p>
+<pre><code>status                     WiFi, web, Bluetooth and sensor state, frame timing, read errors
+wifi "SSID" "password"     join a network (wifi scan, wifi forget)
+palette iron               iron | rainbow | gray | hot | arctic
+interp bicubic             nearest | bilinear | bicubic
+rate 16                    full frames per second: 1 | 2 | 4 | 8 | 16
+denoise auto               on | off | auto   (also blend, motion, chess, median)
+range auto                 or: range 20 35
+snap                       one frame as a SNAP:{json} line (snap csv for CSV)
+ble on                     open the Bluetooth setup window for 5 minutes
+stream on                  switch the port to the live UI (see below)</code></pre>
+<h3>The live view over USB</h3>
+<p><a href="camera.html">Live camera</a> on this site uses Web Serial. When you click <em>Connect over USB</em> and pick the camera's port, the page sends <code>stream on</code>. The camera then:</p>
+<ul>
+  <li>stops echoing and stops printing its prompt, so nothing breaks a line;</li>
+  <li>sends the same messages the web app gets over WiFi, one per line, each prefixed <code>UI:</code> so the page can ignore anything else;</li>
+  <li>accepts actions back as lines of the form <code>act {"action":"pal-iron"}</code>.</li>
+</ul>
+<p>The page applies each <code>UI:</code> line with <code>bw.apply()</code>, and bitwrench routes button presses into <code>act</code> lines. No WiFi is involved; this works on a camera that has never seen a network. Measured: 15.8 fps with no skipped frames.</p>
+<h3>The host CLI</h3>
+<p><code>tools/firebrat.py</code> talks to the console from a computer: <code>snap</code> saves a PNG, CSV or JSON snapshot, <code>record</code> saves a run of frames (about 16 fps), <code>render</code> turns saved frames into PNGs with the camera's own palettes and interpolation, and <code>cmd</code> runs any console command.</p>
+
+<h2 id="bluetooth">Bluetooth: setup, live view, console</h2>
+<p>The camera runs three Bluetooth LE services at once:</p>
+<table>
+  <thead><tr><th>Service</th><th>Characteristics</th><th>Used by</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Setup</strong> <code>8f3c0001-…</code></td><td><code>…0002</code> SSID (write), <code>…0003</code> password (write only), <code>…0004</code> command: <code>connect</code> | <code>forget</code> | <code>scan</code>, <code>…0005</code> status JSON (read, notify), <code>…0006</code> scan results (read)</td><td><a href="setup.html">setup.html</a></td></tr>
+    <tr><td><strong>Live UI</strong> (same service)</td><td><code>…0007</code> UI stream (notify), <code>…0008</code> commands: <code>stream on</code> | <code>stream off</code> | <code>act {…}</code></td><td><a href="camera.html">camera.html</a></td></tr>
+    <tr><td><strong>Console</strong>: Nordic UART <code>6e400001-…</code></td><td>RX (write) and TX (notify)</td><td>Any BLE terminal app</td></tr>
+  </tbody>
+</table>
+<h3>Setup over Bluetooth</h3>
+<p>The setup page connects, reads the status (WiFi state, SSID, IP, and whether the setup window is open) and listens for changes. A notification can be cut to the Bluetooth packet size, so the page treats each one as a nudge and reads the full status again. Save writes the SSID and password, then <code>connect</code>. Scan asks the camera to scan and reads the list it finds.</p>
+<h3>The live view over Bluetooth</h3>
+<p>The same page as USB, a different pipe. The page writes <code>stream on</code> to the command characteristic and the camera sends the UI messages as notifications, split to fit the negotiated packet size (the camera offers up to 517 bytes) and joined back into lines by the page. Bluetooth is slower than USB (about 17 KB/s), so frames travel in a <strong>compact form</strong>: one byte per pixel, scaled between a low and a high temperature, instead of two. That gives up to about 15 fps.</p>
+<h3>The Bluetooth console</h3>
+<p>A second console with the same commands as USB, over the Nordic UART Service that BLE terminal apps understand. Commands that could lock you out (WiFi, hostname, sensor pins, the setup window, reboot) only work while the setup window is open.</p>
+<h3>One connection at a time</h3>
+<p>While a phone or computer is connected, the camera stops advertising, so others can't find it. If the camera seems to have vanished, disconnect it from the other page or device first (the console's <code>status</code> shows <code>ble: connected</code> when something is attached).</p>
+
+<h2 id="ui">One UI, sent as data</h2>
+<p>Every live view (WiFi, USB, Bluetooth) runs the same interface, because the camera sends it as data rather than as a page. The messages follow bitwrench's bwserve protocol:</p>
+<pre><code>{v:1, type:'mount', ref:'#app', taco:{t:'div', c:[ …the whole interface… ]}}
+
+{v:1, type:'batch', ops:[
+  {v:1, type:'call',  name:'thermal', args:[{w:32, h:24, pal:'iron', interp:'bicubic',
+                                             lo:22.1, hi:30.3, px:'&lt;base64&gt;'}]},
+  {v:1, type:'patch', ref:'fb-max', text:'30.3'},
+  {v:1, type:'patch', ref:'fb-min', text:'22.2'}
+]}</code></pre>
+<ul>
+  <li><strong>mount</strong> puts a piece of interface on the page. The camera sends the whole page on connect, and a fresh controls card when settings change.</li>
+  <li><strong>patch</strong> changes text or attributes in place: readouts, the colour bar, slider values. Sliders are patched, never re-mounted, so one you are dragging is never reset.</li>
+  <li><strong>call</strong> runs a function the page registered (<code>bw.registerRemote('thermal', …)</code>). Drawing the heat map needs code, and code never crosses the wire; the camera only sends the numbers.</li>
+  <li><strong>batch</strong> groups one frame's messages so they apply together.</li>
+</ul>
+<table>
+  <thead><tr><th></th><th>Camera sends</th><th>Page sends back</th><th>Page connects with</th></tr></thead>
+  <tbody>
+    <tr><td>WiFi</td><td>Server-Sent Events on <code>/bw/events</code></td><td><code>POST /bw/events</code></td><td><code>bw.connect()</code></td></tr>
+    <tr><td>USB</td><td>Lines prefixed <code>UI:</code></td><td><code>act {…}</code> lines</td><td>Web Serial + <code>bw.apply()</code></td></tr>
+    <tr><td>Bluetooth</td><td>Notifications, compact frames</td><td><code>act {…}</code> writes</td><td>Web Bluetooth + <code>bw.apply()</code></td></tr>
+  </tbody>
+</table>
+<p>Two things follow from the camera owning the UI. The pages on this site work with any Firebrat firmware, older or newer, because the camera brings its own controls. And a new control means changing the firmware only.</p>
+
+<h2 id="settings">Settings and what persists</h2>
+<p>Settings live in the ESP32's flash (NVS) and survive power-off: WiFi name and password, hostname, palette, interpolation, frame rate, denoise (auto or manual blend and motion), chess fix, median, flips, colour range, and the sensor's I2C pins. Slider changes are saved after a short pause, so dragging doesn't wear the flash. <code>wifi forget</code> erases the WiFi credentials only.</p>
+
+<h2 id="security">Security in one paragraph</h2>
+<p>Firebrat is built for a home or lab network. The web app and the Bluetooth live view have no login and no encryption: anyone who can reach the camera on your WiFi, or is in Bluetooth range, can watch and change view settings. WiFi credentials can only be changed over Bluetooth during the setup window, and the password is never readable. The camera never contacts the internet. Details and how to report a problem: <a href="https://github.com/deftio/firebrat/blob/main/SECURITY.md">SECURITY.md</a> and <a href="https://github.com/deftio/firebrat/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+
+<h2 id="code">Where it lives in the code</h2>
+<table>
+  <thead><tr><th>Part</th><th>Files</th></tr></thead>
+  <tbody>
+    <tr><td>Sensor, denoise, frame feed</td><td><code>src/thermal.cpp</code>, <code>src/imaging.cpp</code> (pure, unit-tested)</td></tr>
+    <tr><td>LCD and buttons</td><td><code>src/display.cpp</code>, <code>src/main.cpp</code></td></tr>
+    <tr><td>WiFi, web server, the UI composed in C++</td><td><code>src/net.cpp</code></td></tr>
+    <tr><td>Bluetooth services</td><td><code>src/ble.cpp</code></td></tr>
+    <tr><td>Consoles (USB and Bluetooth) and the USB stream</td><td><code>src/cli.cpp</code></td></tr>
+    <tr><td>Settings in flash</td><td><code>src/settings.cpp</code></td></tr>
+    <tr><td>The camera's bootstrap page</td><td><code>web/index.html</code></td></tr>
+    <tr><td>The frame painter (camera and site)</td><td><code>docs/thermal.js</code></td></tr>
+    <tr><td>Live view and setup pages</td><td><code>docs/camera.js</code>, <code>docs/setup.js</code></td></tr>
+    <tr><td>Host CLI</td><td><code>tools/firebrat.py</code></td></tr>
+  </tbody>
+</table>
+<p>The <a href="docs.html">Docs</a> page has build and flashing steps, wiring, every setting and troubleshooting. The source is on <a href="https://github.com/deftio/firebrat">GitHub</a>.</p>
+
+  </article>
+</main>
+
+<footer class="fb_footer">
+  <div class="fb_footer_in">
+    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.2 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
+    <nav class="fb_footer_links" aria-label="Footer">
+      <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="how-it-works.html">How it works</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -14,7 +14,7 @@ Key facts:
 
 - Tests: `make test` (C++ imaging core natively with Unity, JS painter/protocol/site/consistency with node:test, Python host tool with unittest); `make test-hw` against a camera on USB. CI on every push.
 - Security: no authentication or TLS on the local web app and Bluetooth view; WiFi changes only during a Bluetooth setup window; no telemetry (see SECURITY.md, PRIVACY.md).
-- Version 0.1.1, BSD-2-Clause.
+- Version 0.1.2, BSD-2-Clause.
 
 ## Docs
 
@@ -23,6 +23,7 @@ Key facts:
 - [Live camera](https://deftio.github.io/firebrat/camera.html): viewer over USB (Web Serial) or Bluetooth (Web Bluetooth)
 - [WiFi setup](https://deftio.github.io/firebrat/setup.html): Web Bluetooth provisioning page
 - [AGENTS.md](https://github.com/deftio/firebrat/blob/main/AGENTS.md): how the code is organised and how to change it
+- [How it works](https://deftio.github.io/firebrat/how-it-works.html): setup, every connection (screen, WiFi, USB serial, Bluetooth), how the UI and consoles are served over each, the bwserve messages, settings and security
 - [Docs page](https://deftio.github.io/firebrat/docs.html): the README rendered on the website
 - [CONTRIBUTING.md](https://github.com/deftio/firebrat/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/deftio/firebrat/blob/main/SECURITY.md), [PRIVACY.md](https://github.com/deftio/firebrat/blob/main/PRIVACY.md)
 - [CHANGELOG.md](https://github.com/deftio/firebrat/blob/main/CHANGELOG.md): changes per version; [releases](https://github.com/deftio/firebrat/releases)

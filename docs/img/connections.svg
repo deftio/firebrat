@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" role="img" aria-labelledby="cx-title">
+  <title id="cx-title">Firebrat's connections: the camera's screen and buttons, plus USB serial, WiFi and Bluetooth, and what runs over each</title>
+  <defs>
+    <marker id="ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ec5f1f"/></marker>
+  </defs>
+  <style>
+    .box{fill:rgba(128,128,128,.10);stroke:rgba(128,128,128,.45);stroke-width:1.5}
+    .t{fill:#ec5f1f;font-weight:700;font-size:17px}
+    .l{fill:#ec5f1f;font-weight:700;font-size:15px}
+    .s{fill:#8a8790;font-size:13.5px}
+    .m{fill:#8a8790;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+    .ln{stroke:#ec5f1f;stroke-width:2.5;fill:none}
+  </style>
+
+  <!-- the camera -->
+  <rect class="box" x="10" y="30" width="230" height="340" rx="16"/>
+  <text class="t" x="28" y="64">Firebrat</text>
+  <text class="s" x="28" y="88">ESP32-S3 + MLX90640</text>
+  <text class="s" x="28" y="124">On the camera itself:</text>
+  <text class="s" x="28" y="146">· live heat map on the LCD</text>
+  <text class="s" x="28" y="168">· BOOT: palette / interpolation</text>
+  <text class="s" x="28" y="190">· KEY: hold range / BT setup</text>
+  <text class="s" x="28" y="226">One frame feed, four</text>
+  <text class="s" x="28" y="248">readers: LCD, WiFi,</text>
+  <text class="s" x="28" y="270">USB and Bluetooth.</text>
+  <text class="s" x="28" y="306">Settings saved in flash.</text>
+  <text class="s" x="28" y="328">The UI is composed here</text>
+  <text class="s" x="28" y="350">and sent as JSON.</text>
+
+  <!-- USB -->
+  <path class="ln" d="M244 80 H596" marker-start="url(#ca)" marker-end="url(#ca)"/>
+  <text class="l" x="262" y="68">USB cable (serial)</text>
+  <text class="m" x="262" y="102">console · stream on → UI: lines</text>
+  <text class="m" x="262" y="120">act {…} ← buttons · SNAP:{…}</text>
+  <rect class="box" x="600" y="30" width="350" height="104" rx="12"/>
+  <text class="s" x="616" y="56">Console: any serial terminal, 115200</text>
+  <text class="s" x="616" y="80">Live view: camera.html (Web Serial)</text>
+  <text class="s" x="616" y="104">Host CLI: tools/firebrat.py</text>
+  <text class="s" x="616" y="124" font-size="12">(snap, record, render, cmd)</text>
+
+  <!-- WiFi -->
+  <path class="ln" d="M244 200 H596" marker-start="url(#ca)" marker-end="url(#ca)"/>
+  <text class="l" x="262" y="188">WiFi (your network)</text>
+  <text class="m" x="262" y="222">GET / · bitwrench.js from flash</text>
+  <text class="m" x="262" y="240">SSE /bw/events · POST actions</text>
+  <rect class="box" x="600" y="150" width="350" height="104" rx="12"/>
+  <text class="s" x="616" y="176">Web app: http://firebrat.local/</text>
+  <text class="s" x="616" y="200">any number of browsers, all in sync</text>
+  <text class="s" x="616" y="224">API: /api/frame (°C), /api/status</text>
+
+  <!-- Bluetooth -->
+  <path class="ln" d="M244 320 H596" marker-start="url(#ca)" marker-end="url(#ca)"/>
+  <text class="l" x="262" y="308">Bluetooth LE</text>
+  <text class="m" x="262" y="342">setup service · UI notify stream</text>
+  <text class="m" x="262" y="360">Nordic UART console</text>
+  <rect class="box" x="600" y="270" width="350" height="104" rx="12"/>
+  <text class="s" x="616" y="296">WiFi setup: setup.html (Web Bluetooth)</text>
+  <text class="s" x="616" y="320">Live view: camera.html (Web Bluetooth)</text>
+  <text class="s" x="616" y="344">Console: any BLE terminal app</text>
+  <text class="s" x="616" y="364" font-size="12">(nRF Connect, Bluefruit Connect…)</text>
+</svg>

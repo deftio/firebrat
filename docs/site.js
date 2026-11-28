@@ -210,10 +210,18 @@
       '.fb_grid3': { gridTemplateColumns: '1fr 1fr' },
       '.fb_grid2': { gridTemplateColumns: '1fr' }
     },
+    // Narrow screens: logo and icons on the first row, the five tabs on their own full-width
+    // row below, so every tab is visible instead of hidden in a sideways scroll.
+    '@media (max-width: 760px)': {
+      '.fb_topnav_in': { gap: '4px 8px', padding: '6px 12px 4px', height: 'auto', flexWrap: 'wrap' },
+      '.fb_tabs': { order: 3, width: '100%', justifyContent: 'space-between' },
+      '.fb_doc h2, .fb_doc h3': { scrollMarginTop: '92px' },   // the two-row bar is taller
+      '.fb_topnav a.fb_tab': { padding: '6px 6px', fontSize: '13px' }
+    },
+    '@media (max-width: 400px)': { '.fb_topnav a.fb_tab': { padding: '5px 3px', fontSize: '12px', letterSpacing: '-.01em' } },
+    '@media (max-width: 340px)': { '.fb_topnav a.fb_tab': { padding: '5px 2px', fontSize: '11px' } },
     '@media (max-width: 600px)': {
-      '.fb_topnav_in': { gap: '8px', padding: '0 12px' },
       '.fb_ver': { display: 'none' },
-      '.fb_topnav a.fb_tab': { padding: '6px 8px', fontSize: '13px' },
       '.fb_grid3': { gridTemplateColumns: '1fr' },
       '.fb_hero_brand b': { fontSize: '32px' },
       '.fb_strip_right': { marginLeft: 0 }

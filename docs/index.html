@@ -26,7 +26,7 @@
 <meta name="twitter:description" content="A pocket thermal camera from an MLX90640 and an ESP32-S3. Live on its screen, or in your browser over WiFi, USB or Bluetooth.">
 <meta name="twitter:image" content="https://deftio.github.io/firebrat/img/og.png">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Firebrat", "version": "0.1.1",
+{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Firebrat", "version": "0.1.2",
  "description": "Open-source firmware that turns an MLX90640 thermal sensor and an ESP32-S3 board into a thermal camera with an LCD view and a web UI over WiFi, USB and Bluetooth.",
  "codeRepository": "https://github.com/deftio/firebrat", "programmingLanguage": ["C++", "JavaScript"],
  "license": "https://opensource.org/licenses/BSD-2-Clause", "runtimePlatform": "ESP32-S3 (Arduino)",
@@ -54,11 +54,12 @@
 
 <header class="fb_topnav">
   <nav class="fb_topnav_in" aria-label="Main">
-    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.1</span></a>
+    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.2</span></a>
     <div class="fb_tabs">
       <a href="./" class="fb_tab fb_active" aria-current="page">Home</a>
       <a href="camera.html" class="fb_tab">Live camera</a>
       <a href="setup.html" class="fb_tab">WiFi setup</a>
+      <a href="how-it-works.html" class="fb_tab">How it works</a>
       <a href="docs.html" class="fb_tab">Docs</a>
     </div>
     <div class="fb_topnav_right">
@@ -71,7 +72,7 @@
 <section class="fb_hero" aria-labelledby="hero-h">
   <div class="fb_hero_in">
     <div>
-      <div class="fb_hero_brand"><img src="img/logo.svg" width="52" height="52" alt=""><b>Firebrat</b><span class="fb_ver">v0.1.1</span></div>
+      <div class="fb_hero_brand"><img src="img/logo.svg" width="52" height="52" alt=""><b>Firebrat</b><span class="fb_ver">v0.1.2</span></div>
       <h1 id="hero-h">An open-source thermal camera for the ESP32-S3</h1>
       <p>An MLX90640 heat sensor on a LilyGO T-Display-S3, or any ESP32-S3 board. Watch the heat map on its screen, or in any browser over WiFi, USB or Bluetooth. No app to install.</p>
       <ul class="fb_pills" aria-label="At a glance">
@@ -204,7 +205,7 @@ wifi "My Network" "my password"</code></pre></li>
     <div class="fb_card_head"><h2 id="how-h">How it works</h2></div>
     <div class="fb_card_body">
       <img src="img/how-it-works.svg" class="fb_diagram" width="960" height="300" loading="lazy" alt="Diagram: the ESP32-S3 composes the UI and sends JSON messages over Server-Sent Events, USB serial or Bluetooth; the browser renders them with bitwrench.js and posts button actions back.">
-      <p>The camera never sends HTML. Its UI is built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a>: on connect the firmware mounts the whole interface in one JSON message composed in C++, then every frame is one more message, a call that hands the 32×24 temperatures to the page's painter plus patches for the readouts. The same messages travel over WiFi (Server-Sent Events), USB (Web Serial) or Bluetooth.</p>
+      <p>The camera never sends HTML. Its UI is built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a>: on connect the firmware mounts the whole interface in one JSON message composed in C++, then every frame is one more message, a call that hands the 32×24 temperatures to the page's painter plus patches for the readouts. The same messages travel over WiFi (Server-Sent Events), USB (Web Serial) or Bluetooth. <a href="how-it-works.html">How it works</a> explains every connection, setup and the protocol in depth.</p>
       <pre><code>{v:1, type:'batch', ops:[
   {v:1, type:'call',  name:'thermal', args:[{w:32, h:24, pal:'iron', interp:'bicubic', lo:22.1, hi:30.3, px:'…'}]},
   {v:1, type:'patch', ref:'fb-max', text:'30.3'}
@@ -239,9 +240,9 @@ wifi "My Network" "my password"</code></pre></li>
 
 <footer class="fb_footer">
   <div class="fb_footer_in">
-    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.1 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
+    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.2 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
     <nav class="fb_footer_links" aria-label="Footer">
-      <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
+      <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="how-it-works.html">How it works</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
     </nav>
   </div>
 </footer>

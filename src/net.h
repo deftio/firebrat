@@ -34,7 +34,8 @@ void bleBegin();
 void bleLoop();
 void bleOpenWindow(uint32_t ms);
 void bleClose();
-bool bleIsAdvertising();
+bool bleIsAdvertising();              // discoverable (not while a central is connected)
+bool bleIsConnected();                // a phone or computer is connected over Bluetooth
 bool bleIsStreaming();                // a live camera page is attached over Bluetooth
 bool bleSetupOpen();                  // WiFi credentials can be changed over Bluetooth now
 int bleCliRead(char* buf, int max);   // console bytes received over the Nordic UART Service

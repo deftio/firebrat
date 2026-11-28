@@ -7,8 +7,19 @@ import { read, exists, htmlPages } from './helpers.mjs';
 const pages = htmlPages();
 const attr = (html, re) => (html.match(re) || [])[1];
 
-test('there are the five pages', () => {
-  assert.deepEqual(pages.sort(), ['404.html', 'camera.html', 'docs.html', 'index.html', 'setup.html']);
+test('there are the six pages', () => {
+  assert.deepEqual(pages.sort(), ['404.html', 'camera.html', 'docs.html', 'how-it-works.html', 'index.html', 'setup.html']);
+});
+
+test('every page has the same top navigation and footer links', () => {
+  const hrefs = (html, re) => [...(html.match(re) || [''])[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  const nav = (p) => hrefs(read('docs/' + p), /<div class="fb_tabs">[\s\S]*?<\/div>/);
+  const foot = (p) => hrefs(read('docs/' + p), /<nav class="fb_footer_links"[\s\S]*?<\/nav>/);
+  const want = ['./', 'camera.html', 'setup.html', 'how-it-works.html', 'docs.html'];
+  for (const p of pages) {
+    assert.deepEqual(nav(p), want, p + ' top navigation');
+    assert.deepEqual(foot(p).slice(0, 5), want, p + ' footer links');
+  }
 });
 
 for (const page of pages) {

@@ -2,7 +2,7 @@
 
 ENVS = t-display-s3 t-display-s3-headless esp32s3-headless
 
-.PHONY: test test-native test-js test-py test-hw build flash monitor serve help
+.PHONY: test test-native test-js test-py test-hw build flash monitor serve release-images help
 
 help:
 	@echo "make test        host tests: C++ imaging core, JS painter/protocol/site/consistency, Python host tool"
@@ -11,6 +11,7 @@ help:
 	@echo "make flash       build and flash t-display-s3"
 	@echo "make monitor     USB console (115200)"
 	@echo "make serve       preview the website from docs/ at http://localhost:8000/"
+	@echo "make release-images  dist/: upgrade image (keeps WiFi + settings) and full image (fresh install)"
 
 test: test-native test-js test-py
 
@@ -37,3 +38,20 @@ monitor:
 
 serve:
 	cd docs && python3 -m http.server 8000
+
+# Release images for the t-display-s3 build, in dist/ with SHA-256 sums.
+#   -upgrade.bin  the app only. Flash at 0x10000. Keeps saved WiFi and settings (NVS at 0x9000 is untouched).
+#   -full.bin     bootloader + partitions + app, merged. Flash at 0x0 on a new board. merge_bin pads the gaps
+#                 with 0xFF, so this image ERASES NVS (saved WiFi and settings). Never use it to upgrade.
+VERSION = $(shell sed -n 's/^\#define FB_VERSION *"\(.*\)"/\1/p' src/config.h)
+BUILD = .pio/build/t-display-s3
+BOOT_APP0 = $(HOME)/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+release-images:
+	pio run -e t-display-s3
+	mkdir -p dist
+	cp $(BUILD)/firmware.bin dist/firebrat-v$(VERSION)-t-display-s3-upgrade.bin
+	pio pkg exec --package tool-esptoolpy -- esptool.py --chip esp32s3 merge_bin \
+	  -o dist/firebrat-v$(VERSION)-t-display-s3-full.bin --flash_mode dio --flash_freq 80m --flash_size 16MB \
+	  0x0 $(BUILD)/bootloader.bin 0x8000 $(BUILD)/partitions.bin 0xe000 $(BOOT_APP0) 0x10000 $(BUILD)/firmware.bin
+	cd dist && shasum -a 256 firebrat-v$(VERSION)-t-display-s3-upgrade.bin firebrat-v$(VERSION)-t-display-s3-full.bin > firebrat-v$(VERSION)-SHA256SUMS.txt
+	@cat dist/firebrat-v$(VERSION)-SHA256SUMS.txt

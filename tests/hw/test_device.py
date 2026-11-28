@@ -1,7 +1,8 @@
 """Hardware smoke test: a real Firebrat on USB (make test-hw).
 
 Skipped unless a camera is found (Espressif USB id) or FIREBRAT_PORT is set.
-Needs pyserial. Changes a few settings and puts them back.
+Needs pyserial; the Bluetooth tests also need bleak (FIREBRAT_BLE=0 skips them).
+Changes a few settings and puts them back. Never sends WiFi credentials or `forget`.
 Close any serial monitor first.
 """
 import json
@@ -57,8 +58,14 @@ class Device(unittest.TestCase):
         self.assertTrue(m and int(m.group(1)) == 0, out)
 
     def test_snap_is_a_plausible_frame(self):
-        line = next(l for l in run("snap", 3) if l.startswith("SNAP:"))
-        s = json.loads(line[5:])
+        lines = run("snap", 3)
+        snaps = [l for l in lines if l.startswith("SNAP:")]
+        # Seen once (not reproduced in 13 later runs): report what came back instead of a bare StopIteration.
+        self.assertTrue(snaps, "no SNAP: line; got %r" % [l[:100] for l in lines][:8])
+        try:
+            s = json.loads(snaps[0][5:])
+        except ValueError as e:
+            self.fail("SNAP line is not JSON (%s): %r ... %r" % (e, snaps[0][:100], snaps[0][-60:]))
         self.assertEqual(len(s["t"]), 768)
         self.assertTrue(-20 < s["min"] <= s["max"] < 150)
         self.assertLessEqual(s["lo"], s["hi"])
@@ -98,3 +105,61 @@ class Device(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+try:
+    import asyncio
+    from bleak import BleakClient, BleakScanner
+    HAVE_BLEAK = os.environ.get("FIREBRAT_BLE", "1") != "0"
+except ImportError:
+    HAVE_BLEAK = False
+
+SVC = "8f3c0001-5a1e-4c2b-9d7e-6a7b48e1c0de"
+CH_CMD = "8f3c0004-5a1e-4c2b-9d7e-6a7b48e1c0de"
+CH_STATUS = "8f3c0005-5a1e-4c2b-9d7e-6a7b48e1c0de"
+
+
+def ble(job):
+    """Connect to the camera over Bluetooth, run job(client), return its result."""
+    async def go():
+        dev = await BleakScanner.find_device_by_filter(lambda d, a: SVC in a.service_uuids, timeout=10)
+        if dev is None:
+            raise unittest.SkipTest("camera not seen over Bluetooth (is a setup page still connected?)")
+        async with BleakClient(dev) as client:
+            return await job(client)
+    return asyncio.run(go())
+
+
+def setup_window_open():
+    return "wifi setup open" in "\n".join(run("status"))
+
+
+@unittest.skipUnless(PORT and HAVE_BLEAK, "needs a camera on USB and bleak (pip install bleak); FIREBRAT_BLE=0 skips")
+class Bluetooth(unittest.TestCase):
+    """The setup service, as docs/setup.js uses it. Never sends `forget` or credentials."""
+
+    def test_status_says_whether_the_setup_window_is_open(self):
+        async def job(c):
+            return json.loads((await c.read_gatt_char(CH_STATUS)).decode())
+        st = ble(job)
+        self.assertIsInstance(st.get("setup"), bool, st)
+        self.assertEqual(st["setup"], setup_window_open())
+
+    def test_console_reports_a_connected_central(self):
+        async def job(c):
+            return "\n".join(run("status"))
+        self.assertRegex(ble(job), r"ble:\s+connected")
+
+    def test_a_write_outside_the_setup_window_is_refused_not_ignored(self):
+        # Regression: "Forget saved WiFi" did nothing when the window was closed, with no
+        # message. A harmless gated command (scan) must now come back as refused.
+        if setup_window_open():
+            self.skipTest("setup window is open (first 5 min after boot, or WiFi down); run again later")
+
+        async def job(c):
+            await c.write_gatt_char(CH_CMD, b"scan", response=True)
+            await asyncio.sleep(0.8)
+            return json.loads((await c.read_gatt_char(CH_STATUS)).decode())
+        st = ble(job)
+        self.assertIs(st.get("refused"), True, st)
+        self.assertIs(st.get("setup"), False, st)

@@ -40,6 +40,7 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
 | `src/settings.*` | NVS-backed settings |
 | `web/` | `index.html`, the camera's bootstrap page. Embedded by `tools/embed_web.py` with `docs/thermal.js` and `docs/img/logo.svg` |
 | `docs/docs.html` | Docs page: renders `README.md` (fetched from `main`) with vendored quikdown.js and builds a TOC from its `##` headings |
+| `docs/how-it-works.html` | Hand-written deep dive: every connection (screen, WiFi, USB, Bluetooth), setup and the setup window, how the UI and consoles are served over each, the protocol. **Keep it true** when a route, characteristic, command or behaviour it describes changes |
 | `docs/` | The website, no build step: hand-written `*.html`; `site.js` (theme, styles as `bw.css` data, demo); `thermal.js` (the frame painter, shared with the firmware); `camera.js`, `setup.js`; `img/`; `vendor/` (bitwrench) |
 | `tools/firebrat.py` | Host CLI: `snap`, `record`, `render`, `cmd` over USB; renders PNGs with the camera's palettes/interpolation (keep in step) |
 | `test/test_imaging/` | Native C++ unit tests for `src/imaging.cpp` (`pio test -e native`) |
@@ -70,14 +71,14 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
 - **Keep in step:** palettes and interpolation (`src/thermal.cpp` ↔ `docs/thermal.js` ↔ `tools/firebrat.py`); BLE UUIDs
   (`src/ble.cpp` ↔ `docs/setup.js`, `docs/camera.js`); element ids `fb-*` (`src/net.cpp` ↔ `docs/thermal.js`); interpolation
   names (`src/settings.cpp` ↔ `docs/thermal.js`); `llms.txt` ↔ `docs/llms.txt` (identical); the header/footer markup shared by
-  the four `docs/*.html` pages.
+  the six `docs/*.html` pages (a test in `tests/js/site.test.mjs` checks the tabs and footer links).
 - **Relaxed JSON from firmware:** messages use the `r{'...'}` form. Escape any user-supplied string with
   `bw::escape()` before it goes into a message.
 - **Three transports, one message set:** anything sent over SSE must also work over USB and Bluetooth (`netFeed`/`UiFeed`;
   Bluetooth uses `compact` 8-bit frames). Never print to Serial in a way that breaks a `UI:` line while `stream on` is active.
 - **Sliders are patched, not re-mounted** (`tuneRev`/`tuneMessage`), so a drag is never interrupted; slider values are saved
   with `settingsSaveSoon()` (debounced flash writes).
-- **Page counter:** the five `docs/*.html` pages load GoatCounter (`count.v5.js` with its `sha384` integrity hash);
+- **Page counter:** the six `docs/*.html` pages load GoatCounter (`count.v5.js` with its `sha384` integrity hash);
   `web/index.html` (the camera's own UI) never loads it. PRIVACY.md describes what it collects.
 - **Website SEO:** every page has a unique title, description, canonical URL, Open Graph/Twitter tags and
   JSON-LD in its `<head>`; page text is written in the HTML, not added by script.
@@ -114,4 +115,7 @@ from `loop()` and the HTTP handler only.
 - Denoise tuning (`tuningFor` in `src/thermal.cpp`) is per frame rate; re-measure if you change rates.
 - The vendored Melexis driver has one local change: `MLX90640_GetFrameData` yields 1 ms between data-ready polls.
 - The LCD upscaler's row buffer lives in PSRAM; headless generic builds have no PSRAM and no LCD code.
+- **Release images:** build them with `make release-images`, never by hand. A merged image flashed at `0x0`
+  overwrites NVS (`0x9000`, saved WiFi and settings), because `merge_bin` pads gaps with `0xFF`. Only the `-full`
+  image (new boards) is merged; upgrades use `-upgrade.bin` (the app) at `0x10000`.
 - BLE notifications can be cut to the MTU, so the setup page re-reads the status characteristic on every notify.

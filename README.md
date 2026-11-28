@@ -4,7 +4,7 @@
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 
-[![Version](https://img.shields.io/badge/version-0.1.1-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.2-orange.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
@@ -42,6 +42,9 @@ The name comes from the firebrat, a small insect that loves the heat.
    pio run -e t-display-s3 -t upload
    ```
    The heat map appears on the screen straight away.
+   No PlatformIO? Each [release](https://github.com/deftio/firebrat/releases) has two images. On a new board,
+   flash `-full.bin` at `0x0`. To upgrade, flash `-upgrade.bin` at `0x10000`, which keeps your WiFi and settings
+   (the full image erases them).
 3. **Join WiFi.** Type `wifi "My Network" "my password"` in the console (`pio device monitor`),
    or use the [WiFi setup page](https://deftio.github.io/firebrat/setup.html) on your phone.
 4. **Open** the address shown on the screen, or http://firebrat.local/.
@@ -236,7 +239,7 @@ The camera never sends HTML. Its web app is built with [bitwrench.js](https://gi
 ]}
 ```
 
-The same messages travel over two transports:
+The same messages travel over three transports:
 
 | | Camera side | Browser side |
 |---|---|---|
@@ -245,6 +248,8 @@ The same messages travel over two transports:
 | Bluetooth | `stream on` written to the UI command characteristic; lines arrive as notifications (compact frames) | Web Bluetooth + `bw.apply()` |
 
 Other endpoints: `GET /api/frame` returns the current frame as JSON in °C, and `GET /api/status` returns device status.
+
+The website's [How it works](https://deftio.github.io/firebrat/how-it-works.html) page goes through every connection in depth: first-time setup and the Bluetooth setup window, the web app, the USB console and live view, the three Bluetooth services, the protocol, settings and security.
 
 ## Project layout
 
@@ -272,7 +277,7 @@ make build       # all three firmware targets
 | C++, `pio test -e native` (Unity) | The imaging core (`src/imaging.cpp`): palettes, upscaling taps, nearest / bilinear / bicubic, chess fix, temporal filter, median, base64, full and compact frame encoding |
 | JavaScript, `node --test` (no npm packages) | The browser painter; every message in a real device capture parses with bitwrench, every UI it mounts passes `bitwrench-verify` (wire mode), and every button has a handler; every website page (SEO tags, links, assets, sitemap, manifest); and consistency across C++, JS, Python and docs (palettes, names, Bluetooth UUIDs, element ids, version) |
 | Python, `unittest` | `tools/firebrat.py`: rendering, PNG output, frame decoding, the recording format |
-| Hardware, `make test-hw` | The console, the sensor (no read errors), snapshots, 16 fps over USB with no skipped frames, button actions |
+| Hardware, `make test-hw` | The console, the sensor (no read errors), snapshots, 16 fps over USB with no skipped frames, button actions; over Bluetooth (with `pip install bleak`): the setup status and that a WiFi change outside the setup window is refused, not ignored. Never sends credentials or `forget` |
 
 CI runs the host tests and all three firmware builds on every push and pull request.
 
@@ -310,7 +315,7 @@ What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in 
 
 ## Version and licence
 
-**Version 0.1.1**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Version 0.1.2**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
 [BSD-2-Clause licence](LICENSE). Vendored code keeps its own licence:

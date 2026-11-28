@@ -583,7 +583,8 @@ void netPrintStatus(Print& out) {
   if (netIsConnected())
     out.printf("  web:     http://%s/   http://%s.local/\n", netIp().c_str(), settings.hostname.c_str());
   out.printf("  viewers: %d\n", events.count());
-  out.printf("  ble:     %s  (%s)  wifi setup %s%s\n", bleIsAdvertising() ? "advertising" : "off", bleName().c_str(),
+  out.printf("  ble:     %s  (%s)  wifi setup %s%s\n",
+             bleIsConnected() ? "connected" : bleIsAdvertising() ? "advertising" : "off", bleName().c_str(),
              bleSetupOpen() ? "open" : "closed", bleIsStreaming() ? "  streaming" : "");
   out.printf("  sensor:  %s  SDA=%d SCL=%d  rate=%g fps  palette=%s  interp=%s  denoise=%s  range=%s\n", thermalStateText(),
              thermalSda(), thermalScl(), rateHz(settings.rateIdx) / 2,

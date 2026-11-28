@@ -1,14 +1,18 @@
 /* Firebrat WiFi setup over Web Bluetooth.
- * The device advertises the service below only during its setup window:
- * no WiFi saved, WiFi down, the first 5 minutes after boot, or after a long
- * press on the KEY button (or `ble on` at the USB console).
+ * The camera is always discoverable, but accepts WiFi changes (save, scan,
+ * forget) only during its setup window: no WiFi saved, WiFi down, the first
+ * 5 minutes after boot, or 5 minutes after a long press on the KEY button
+ * (or `ble on` at the USB console). Its status says whether the window is
+ * open (`setup`), and `refused` when it dropped a write because it was not.
  * Keep the UUIDs in step with src/ble.cpp. */
 (function () {
   'use strict';
   var U = function (n) { return '8f3c000' + n + '-5a1e-4c2b-9d7e-6a7b48e1c0de'; };
   var SVC = U(1), CH = { ssid: U(2), pass: U(3), cmd: U(4), status: U(5), nets: U(6) };
   var enc = new TextEncoder(), dec = new TextDecoder();
-  var dev = null, chars = {}, scanTimer = null;
+  var dev = null, chars = {}, scanTimer = null, last = null;
+  var CLOSED = 'The camera is not accepting WiFi changes right now (its setup window is closed). ' +
+    'Long-press KEY on the camera, or type ble on at its USB console, then try again within 5 minutes.';
   var $ = function (id) { return document.getElementById(id); };
   function say(t) { bw.patch('su-status', t); }
 
@@ -34,11 +38,16 @@
 
   function disconnect() { if (dev && dev.gatt.connected) dev.gatt.disconnect(); }
 
+  // Read the status characteristic (notifications can be cut to the MTU, so
+  // they only prompt a full read). Returns the parsed status, or null.
   async function readStatus() {
-    if (!chars.status) return;
+    if (!chars.status) return null;
     var s;
-    try { s = JSON.parse(dec.decode(await chars.status.readValue())); } catch (e) { return; }
-    say(dev.name + '\nWiFi: ' + s.state + (s.ssid ? ' (' + s.ssid + ')' : '') + (s.ip ? '\nAddress: ' + s.ip : ''));
+    try { s = JSON.parse(dec.decode(await chars.status.readValue())); } catch (e) { return null; }
+    last = s;
+    say(dev.name + '\nWiFi: ' + s.state + (s.ssid ? ' (' + s.ssid + ')' : ' (none saved)') + (s.ip ? '\nAddress: ' + s.ip : '') +
+      (s.setup === false ? '\nSetup window: closed. Long-press KEY on the camera to change WiFi.' : s.setup ? '\nSetup window: open' : '') +
+      (s.refused ? '\n' + CLOSED : ''));
     if (s.ssid && !$('su-ssid').value) $('su-ssid').value = s.ssid;
     if (s.state === 'connected' && s.ip) {
       var url = 'http://' + s.ip + '/';
@@ -48,14 +57,24 @@
       ] }));
     } else bw.clear('#su-go');
     if (s.scanning === undefined && scanTimer) { clearTimeout(scanTimer); scanTimer = null; showNets(); }
+    return s;
+  }
+
+  // Before a WiFi change: connected, and the setup window open (read fresh,
+  // since it can close while the page sits open). Says why not, and returns false.
+  async function canChange() {
+    if (!chars.cmd) { say('Connect over Bluetooth first.'); return false; }
+    var s = await readStatus();
+    if (s && s.setup === false) { say(dev.name + '\n' + CLOSED); return false; }
+    return true;
   }
 
   async function write(ch, text) { await chars[ch].writeValueWithResponse(enc.encode(text)); }
 
   async function scan() {
-    if (!chars.cmd) return say('Connect over Bluetooth first.');
+    if (!(await canChange())) return;
     bw.patch('su-scan-state', 'scanning…');
-    await write('cmd', 'scan');
+    try { await write('cmd', 'scan'); } catch (e) { bw.patch('su-scan-state', ''); return say('Write failed: ' + e.message); }
     scanTimer = setTimeout(showNets, 8000);   // fallback if the notification is missed
   }
 
@@ -71,9 +90,9 @@
   }
 
   async function save() {
-    if (!chars.cmd) return say('Connect over Bluetooth first.');
     var ssid = $('su-ssid').value, pass = $('su-pass').value;
     if (!ssid) return say('Enter a network name.');
+    if (!(await canChange())) return;
     try {
       await write('ssid', ssid);
       await write('pass', pass);
@@ -84,8 +103,15 @@
   }
 
   async function forget() {
-    if (!chars.cmd) return say('Connect over Bluetooth first.');
-    await write('cmd', 'forget');
+    if (!(await canChange())) return;
+    var ssid = last && last.ssid;
+    if (!ssid) return say(dev.name + '\nNo WiFi is saved, so there is nothing to forget.');
+    if (!confirm('Forget "' + ssid + '"? The camera leaves that network and stops serving its web app until you set WiFi again.')) return;
+    try {
+      await write('cmd', 'forget');
+      say('Forgetting "' + ssid + '"…');
+      setTimeout(readStatus, 1500);   // the notification normally arrives first; this is the fallback
+    } catch (e) { say('Write failed: ' + e.message); }
   }
 
   $('su-connect').addEventListener('click', connect);

@@ -4,14 +4,38 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
-## v0.1.2 (unreleased)
+## v0.1.2 (2026-11-28)
+
+### Fixed
+
+- **"Forget saved WiFi" on the setup page did nothing** when the camera's Bluetooth setup window was closed: the camera
+  dropped the write without a word, and the page showed nothing. The camera's Bluetooth status now says whether the
+  window is open (`setup`) and reports a refused write (`refused`). The setup page checks the window before Save, Scan
+  and Forget and explains how to open it (long-press KEY, or `ble on` at the USB console), asks before forgetting, and
+  reports each result. The window rules themselves are unchanged. A hardware test covers the refused write.
+- **The console said `ble: advertising` while a phone or computer was connected,** when the camera is not discoverable.
+  It now says `ble: connected`. (A setup page left connected is why the camera can seem to vanish for other devices.)
+- The website's top bar hid tabs in a sideways scroll on phones. Below 760 px the tabs now get their own row.
+- **The v0.1.0 and v0.1.1 release images erase saved WiFi and settings.** They are merged images flashed at
+  offset 0, and `esptool merge_bin` fills the gaps between partitions with `0xFF`, which overwrites NVS at `0x9000`.
+  They are fine for a new board, but upgrading with them wipes the camera's WiFi credentials and settings. From
+  v0.1.2 each release has two images: **`-upgrade.bin`** (the app only, flashed at `0x10000`; keeps WiFi and
+  settings, verified on a camera) and **`-full.bin`** (for a new board). `make release-images` builds both, with
+  SHA-256 sums.
 
 ### Changed
 
 - README: the logo sits on the same line as the "Firebrat" title (it links to the website), which saves vertical space.
+- README: "How it works" said "two transports" above a table of three.
 
 ### Added
 
+- **How it works** page (`docs/how-it-works.html`), linked from every page: every way in (screen and buttons, WiFi
+  web app and API, USB console, USB live view, host CLI, Bluetooth setup, live view and console), what happens at
+  power-up, tasks and cores, first-time setup and the setup window, what each transport carries and how the UI and
+  consoles are served over it, the protocol, settings and security, plus a connections diagram.
+- Tests: every page has the same top navigation and footer links. The snapshot hardware test reports what came
+  back if it fails.
 - Tests: every UI the camera mounts (from the real device capture) is checked with `bitwrench-verify` in wire mode,
   with warnings treated as failures. A firmware change that produces a malformed TACO, a string event handler or a
   bad `style` now fails `make test`. `bitwrench-verify` is vendored for tests from the bitwrench 2.1.16 npm package
@@ -22,8 +46,9 @@ and in the web UI.
 ### Contributors
 
 - M. A. Chatterjee ([@deftio](https://github.com/deftio)): review and release.
-- Claude (Anthropic), working in Claude Code: the README header, the verify tests, the AGENTS.md guidance, and the
-  bitwrench CSS-as-data design issues (deftio/bitwrench#144 to #149).
+- Claude (Anthropic), working in Claude Code: the Forget fix and Bluetooth status changes, the How it works page and
+  diagram, the README header, the verify and navigation tests, the AGENTS.md guidance, and the bitwrench issues this
+  work turned up (deftio/bitwrench#144 to #150).
 
 ## v0.1.1 (2026-11-27)
 
