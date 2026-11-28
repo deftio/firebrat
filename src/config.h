@@ -14,7 +14,7 @@
 #endif
 
 #define FB_NAME         "Firebrat"
-#define FB_VERSION      "0.1.0"
+#define FB_VERSION      "0.1.1"
 #define FB_HOSTNAME     "firebrat"   // default mDNS name: http://firebrat.local/
 
 // ---- T-Display-S3 (ST7789, 170x320, 8-bit parallel) ----

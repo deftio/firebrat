@@ -4,6 +4,20 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.1 (unreleased)
+
+### Changed
+
+- Docs page: heading ids now come from quikdown's own `heading_ids` option instead of a slug function on the
+  page. The ids match GitHub's for every README heading, so links such as `#quick-start` work the same on
+  GitHub and on the site. The page still leaves out the README's leading logo, because it has its own header.
+
+### Contributors
+
+- M. A. Chatterjee ([@deftio](https://github.com/deftio)): review and release.
+- Claude (Anthropic), working in Claude Code: the Docs page change, the version bump, and the upstream issues
+  this work turned up in bitwrench, xelp and quikdown.
+
 ## v0.1.0 (2026-11-27)
 
 First release: a thermal camera built from a LilyGO T-Display-S3 and an MLX90640, viewable on its own screen,
