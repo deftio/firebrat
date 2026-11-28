@@ -43,12 +43,19 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
 | `docs/` | The website, no build step: hand-written `*.html`; `site.js` (theme, styles as `bw.css` data, demo); `thermal.js` (the frame painter, shared with the firmware); `camera.js`, `setup.js`; `img/`; `vendor/` (bitwrench) |
 | `tools/firebrat.py` | Host CLI: `snap`, `record`, `render`, `cmd` over USB; renders PNGs with the camera's palettes/interpolation (keep in step) |
 | `test/test_imaging/` | Native C++ unit tests for `src/imaging.cpp` (`pio test -e native`) |
-| `tests/js/` | node:test suites: painter, protocol (against `tools/fixtures/ui-capture.txt`), website, cross-file consistency |
+| `tests/js/` | node:test suites: painter, protocol (against `tools/fixtures/ui-capture.txt`), `bitwrench-verify` on every UI the device mounts (vendored in `tests/js/vendor/`), website, cross-file consistency |
 | `tests/py/`, `tests/hw/` | Python host-tool tests; hardware smoke test (skips without a camera) |
 | `lib/` | Vendored: bitwrench embedded headers, Adafruit MLX90640 (trimmed manifest) |
 
 ## Rules
 
+- **Read bitwrench's own agent docs before touching UI code** (`src/net.cpp` UI composition, `web/`, `docs/*.js`):
+  [llms.txt](https://github.com/deftio/bitwrench/blob/v2.1.16/llms.txt) and
+  [agents.md](https://github.com/deftio/bitwrench/blob/v2.1.16/agents.md), plus
+  [theming.md](https://github.com/deftio/bitwrench/blob/v2.1.16/docs/theming.md) for styles. Links are pinned to the
+  vendored version (2.1.16); read the tag that matches `lib/bitwrench` after an upgrade. Note that the website's styles
+  (`docs/site.js`) use their own light/dark tokens keyed on `bw_theme_alt` (theming.md's "Your own tokens" route) next to
+  the generated theme for components. Change that as a whole, not piecemeal (see deftio/bitwrench#144).
 - **Console commands** are registered once in `registerCommands()` (`src/cli.cpp`) and serve both xelp instances. Over
   Bluetooth, anything that can lock the owner out (WiFi, name, pins, setup window, reboot) goes through `locked()`.
   xelp settings live in `include/xelp_ovr.h` (256-byte command buffer); `act {json}` lines bypass argv parsing via the

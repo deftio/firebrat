@@ -1,6 +1,4 @@
-<img src="docs/img/logo.svg" width="96" height="96" alt="Firebrat logo: a cartoon firebrat insect coloured like a heat map">
-
-# Firebrat
+# <a href="https://deftio.github.io/firebrat/"><img src="docs/img/logo.svg" width="44" height="44" alt="Firebrat logo" align="absmiddle"></a> Firebrat
 
 **An open-source thermal camera you can build in an afternoon.**
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
@@ -272,7 +270,7 @@ make build       # all three firmware targets
 | Suite | What it checks |
 |-------|----------------|
 | C++, `pio test -e native` (Unity) | The imaging core (`src/imaging.cpp`): palettes, upscaling taps, nearest / bilinear / bicubic, chess fix, temporal filter, median, base64, full and compact frame encoding |
-| JavaScript, `node --test` (no npm packages) | The browser painter; every message in a real device capture parses with bitwrench and every button has a handler; every website page (SEO tags, links, assets, sitemap, manifest); and consistency across C++, JS, Python and docs (palettes, names, Bluetooth UUIDs, element ids, version) |
+| JavaScript, `node --test` (no npm packages) | The browser painter; every message in a real device capture parses with bitwrench, every UI it mounts passes `bitwrench-verify` (wire mode), and every button has a handler; every website page (SEO tags, links, assets, sitemap, manifest); and consistency across C++, JS, Python and docs (palettes, names, Bluetooth UUIDs, element ids, version) |
 | Python, `unittest` | `tools/firebrat.py`: rendering, PNG output, frame decoding, the recording format |
 | Hardware, `make test-hw` | The console, the sensor (no read errors), snapshots, 16 fps over USB with no skipped frames, button actions |
 
@@ -319,7 +317,7 @@ Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), rele
 
 | Component | Licence | Where |
 |-----------|---------|-------|
-| [bitwrench](https://github.com/deftio/bitwrench) 2.1.16 (embedded headers, browser build) | BSD-2-Clause | `lib/bitwrench/`, `docs/vendor/` |
+| [bitwrench](https://github.com/deftio/bitwrench) 2.1.16 (embedded headers, browser build; `bitwrench-verify` for tests) | BSD-2-Clause | `lib/bitwrench/`, `docs/vendor/`, `tests/js/vendor/` |
 | [quikdown](https://github.com/deftio/quikdown) 1.3.3 | BSD-2-Clause | `docs/vendor/` |
 | [Adafruit MLX90640](https://github.com/adafruit/Adafruit_MLX90640) 1.1.1, with the Melexis driver | BSD; Apache-2.0 (Melexis) | `lib/Adafruit_MLX90640/` |
 

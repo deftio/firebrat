@@ -4,6 +4,27 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.2 (unreleased)
+
+### Changed
+
+- README: the logo sits on the same line as the "Firebrat" title (it links to the website), which saves vertical space.
+
+### Added
+
+- Tests: every UI the camera mounts (from the real device capture) is checked with `bitwrench-verify` in wire mode,
+  with warnings treated as failures. A firmware change that produces a malformed TACO, a string event handler or a
+  bad `style` now fails `make test`. `bitwrench-verify` is vendored for tests from the bitwrench 2.1.16 npm package
+  (`tests/js/vendor/`, with its licence).
+- AGENTS.md: read bitwrench's `llms.txt`, `agents.md` and `theming.md` (pinned to the vendored 2.1.16) before
+  changing UI code.
+
+### Contributors
+
+- M. A. Chatterjee ([@deftio](https://github.com/deftio)): review and release.
+- Claude (Anthropic), working in Claude Code: the README header, the verify tests, the AGENTS.md guidance, and the
+  bitwrench CSS-as-data design issues (deftio/bitwrench#144 to #149).
+
 ## v0.1.1 (2026-11-27)
 
 ### Changed
