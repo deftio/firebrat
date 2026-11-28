@@ -51,3 +51,9 @@ test('web manifest is valid and its icons exist', () => {
 test('.nojekyll is present so Pages serves files as they are', () => {
   assert.ok(exists('docs/.nojekyll'));
 });
+
+test('website pages count views with the pinned GoatCounter script; the camera UI does not', () => {
+  const tag = /<script data-goatcounter="https:\/\/deftio\.goatcounter\.com\/count" async src="https:\/\/gc\.zgo\.at\/count\.v5\.js"\s+crossorigin="anonymous" integrity="sha384-[A-Za-z0-9+/=]{64}"><\/script>/;
+  for (const page of pages) assert.match(read('docs/' + page), tag, `${page} has the counter with an integrity hash`);
+  assert.doesNotMatch(read('web/index.html'), /goatcounter|zgo\.at/, 'the camera web app never loads a counter');
+});

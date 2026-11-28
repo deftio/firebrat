@@ -70,6 +70,8 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
   Bluetooth uses `compact` 8-bit frames). Never print to Serial in a way that breaks a `UI:` line while `stream on` is active.
 - **Sliders are patched, not re-mounted** (`tuneRev`/`tuneMessage`), so a drag is never interrupted; slider values are saved
   with `settingsSaveSoon()` (debounced flash writes).
+- **Page counter:** the five `docs/*.html` pages load GoatCounter (`count.v5.js` with its `sha384` integrity hash);
+  `web/index.html` (the camera's own UI) never loads it. PRIVACY.md describes what it collects.
 - **Website SEO:** every page has a unique title, description, canonical URL, Open Graph/Twitter tags and
   JSON-LD in its `<head>`; page text is written in the HTML, not added by script.
 - **Dependencies are pinned.** Check publisher, source repo and release history before adding or bumping one.

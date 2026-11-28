@@ -4,13 +4,19 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
-## v0.1.1 (unreleased)
+## v0.1.1 (2026-11-27)
 
 ### Changed
 
 - Docs page: heading ids now come from quikdown's own `heading_ids` option instead of a slug function on the
   page. The ids match GitHub's for every README heading, so links such as `#quick-start` work the same on
   GitHub and on the site. The page still leaves out the README's leading logo, because it has its own header.
+
+### Added
+
+- Website page views are counted with GoatCounter (no cookies). The script is pinned to `count.v5.js` with a
+  Subresource Integrity hash, so a changed file is refused rather than run. The camera and its own web app
+  have no counter. PRIVACY.md and SECURITY.md describe what it collects and why it is pinned.
 
 ### Contributors
 

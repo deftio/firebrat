@@ -45,7 +45,7 @@ In scope:
   Bluetooth characteristics, the console parser), for example a crash or overflow from a crafted message.
 - Script injection in the web app or the website: a value from the device (SSID, hostname) rendered as markup.
 - The website (`docs/`) loading anything from a third party other than the documented
-  `raw.githubusercontent.com` README fetch.
+  `raw.githubusercontent.com` README fetch and the GoatCounter script (pinned, below).
 
 Out of scope:
 
@@ -59,3 +59,7 @@ Firmware libraries are pinned to exact versions in `platformio.ini`. The Adafrui
 bitwrench embedded headers are vendored in `lib/`, and the website's bitwrench.js and quikdown.js are
 vendored in `docs/vendor/`, each with its licence. Updates are made deliberately, after checking the
 publisher, source repository and release history. GitHub Actions are pinned to commit SHAs.
+
+The website's one third-party script is GoatCounter's page counter (`gc.zgo.at/count.v5.js`), loaded with a
+`sha384` Subresource Integrity hash, so a changed file is refused by the browser rather than run on pages that
+can talk to your camera over USB or Bluetooth. Updating it means checking the new file and its hash.

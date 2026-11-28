@@ -1,7 +1,8 @@
 # Privacy
 
-Firebrat has no accounts, no cloud service, no analytics and no telemetry. Nothing it measures leaves your
-network unless you send it somewhere yourself.
+Firebrat has no accounts, no cloud service and no telemetry. Nothing the camera measures leaves your network
+unless you send it somewhere yourself. The project website counts page views with GoatCounter (below); the
+camera and its own web app do not.
 
 ## The camera
 
@@ -22,7 +23,13 @@ computer. They are never uploaded anywhere. A thermal image can show people; tre
 
 - Hosted on GitHub Pages. GitHub receives the usual request data (such as your IP address) when you load a page;
   see the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-- No cookies, analytics, trackers or third-party fonts.
+- Page views are counted with [GoatCounter](https://www.goatcounter.com) (open source, no cookies, no
+  personal data stored). On each page load the script sends the page path, title and query string, the
+  referrer, your screen size and a bot check; GoatCounter's server adds the browser (user agent) and a country
+  derived from your IP address, and does not store the IP address itself. See GoatCounter's
+  [privacy policy](https://www.goatcounter.com/help/privacy). It sees nothing from your camera: no frames,
+  no WiFi details, no console traffic. The camera's own web app, served from the camera, has no counter.
+- No cookies, trackers, ads or third-party fonts.
 - The **Docs** page fetches `README.md` from `raw.githubusercontent.com` (also GitHub).
 - Your light/dark choice is kept in your browser's `localStorage` (`fb-theme`) and never sent anywhere.
 - The **Live camera** and **WiFi setup** pages talk to your camera directly over USB (Web Serial) or Bluetooth
