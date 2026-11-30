@@ -257,6 +257,42 @@ static void test_auto_range_is_continuous() {
   TEST_ASSERT_FLOAT_WITHIN(0.02f, hi1, hi2);
 }
 
+static void test_robust_span_ignores_a_few_outlier_pixels() {
+  float t[768];
+  for (int i = 0; i < 768; i++) t[i] = 26.0f + (i % 7) * 0.4f;   // 26.0 .. 28.4
+  t[100] = 33.0f; t[200] = 23.9f;                                // one noisy pixel each way (seen on hardware)
+  float lo, hi;
+  robustSpan(t, 768, lo, hi);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 26.0f, lo);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 28.4f, hi);
+  for (int i = 0; i < 40; i++) t[300 + i] = 60.0f;              // a real hot object (40 pixels) still counts
+  robustSpan(t, 768, lo, hi);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f, hi);
+}
+
+static void test_range_follow_ignores_jitter_and_glides_to_a_real_change() {
+  // Regression: the range chased every frame (30% a frame), so it jumped with noise and scene edges.
+  RangeFollow r;
+  followRange(r, 20.0f, 30.0f, 0.06f);
+  for (int i = 0; i < 50; i++) followRange(r, 20.0f + (i % 2 ? 0.4f : -0.4f), 30.0f + (i % 2 ? -0.4f : 0.4f), 0.06f);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 20.0f, r.lo);                // jitter inside the dead band: no change
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 30.0f, r.hi);
+  followRange(r, 10.0f, 30.0f, 0.06f);                           // a real change: no jump in one frame
+  TEST_ASSERT_TRUE(r.lo > 18.5f);
+  for (int i = 0; i < 50; i++) followRange(r, 10.0f, 30.0f, 0.06f);   // ...and there within ~3 s
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 10.0f, r.lo);
+}
+
+static void test_range_follow_is_the_same_at_any_frame_rate() {
+  RangeFollow slow, fast;
+  followRange(slow, 20, 30, 0.25f);
+  followRange(fast, 20, 30, 0.0625f);
+  for (int i = 0; i < 4; i++) followRange(slow, 25, 40, 0.25f);   // 1 s at 4 fps
+  for (int i = 0; i < 16; i++) followRange(fast, 25, 40, 0.0625f); // 1 s at 16 fps
+  TEST_ASSERT_FLOAT_WITHIN(0.05f, slow.hi, fast.hi);
+  TEST_ASSERT_FLOAT_WITHIN(0.05f, slow.lo, fast.lo);
+}
+
 static void test_base64_vectors() {
   std::string s;
   base64Append((const uint8_t*)"Man", 3, s);
@@ -321,6 +357,9 @@ int main(int, char**) {
   RUN_TEST(test_auto_range_shows_hot_bright);
   RUN_TEST(test_auto_range_puts_room_temperature_low_and_keeps_contrast);
   RUN_TEST(test_auto_range_is_continuous);
+  RUN_TEST(test_robust_span_ignores_a_few_outlier_pixels);
+  RUN_TEST(test_range_follow_ignores_jitter_and_glides_to_a_real_change);
+  RUN_TEST(test_range_follow_is_the_same_at_any_frame_rate);
   RUN_TEST(test_base64_vectors);
   RUN_TEST(test_full_frame_roundtrip);
   RUN_TEST(test_compact_frame_roundtrip);

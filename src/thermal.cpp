@@ -118,7 +118,7 @@ static void readTask(void*) {
   static float raw[MLX_PIXELS];
   static float cur[MLX_PIXELS], filt[MLX_PIXELS], img[MLX_PIXELS], prevImg[MLX_PIXELS];
   bool primed = false, haveNoise = false;
-  float viewLo = 20, viewHi = 35;
+  RangeFollow view;   // auto range with hysteresis (imaging.h)
   bool wasAuto = true;
   uint32_t lastMs = millis();
   float fps = 0;
@@ -188,13 +188,13 @@ static void readTask(void*) {
     // Colour range: smoothed so auto-scaling does not flicker. The LCD and
     // every browser use these two numbers, so they always agree.
     if (settings.rangeAuto) {
-      float tlo, thi;
-      autoRange(mn, mx, tlo, thi);   // half contrast, half absolute (imaging.h)
-      if (shared.seq == 0 || !wasAuto) { viewLo = tlo; viewHi = thi; }
-      viewLo += (tlo - viewLo) * 0.3f;
-      viewHi += (thi - viewHi) * 0.3f;
-      shared.lo = viewLo;
-      shared.hi = viewHi;
+      float slo, shi, tlo, thi;
+      robustSpan(img, MLX_PIXELS, slo, shi);   // ignore a few outlier pixels
+      autoRange(slo, shi, tlo, thi);           // half contrast, half absolute
+      if (shared.seq == 0 || !wasAuto) view.primed = false;
+      followRange(view, tlo, thi, dt);         // dead band + glide, so the colours do not jump
+      shared.lo = view.lo;
+      shared.hi = view.hi;
     } else {
       shared.lo = settings.rangeLo;
       shared.hi = settings.rangeHi < settings.rangeLo + 0.5f ? settings.rangeLo + 0.5f : settings.rangeHi;

@@ -152,6 +152,48 @@ void autoRange(float mn, float mx, float& lo, float& hi) {
   if (hi < mx) hi = mx;                           // a soldering iron still shows its tip
 }
 
+void robustSpan(const float* t, int n, float& lo, float& hi) {
+  const int k = AUTO_OUTLIERS + 1;              // keep the k coldest and k hottest, sorted
+  if (n < 2 * k) {
+    lo = hi = t[0];
+    for (int i = 1; i < n; i++) { if (t[i] < lo) lo = t[i]; if (t[i] > hi) hi = t[i]; }
+    return;
+  }
+  float cold[k], hot[k];
+  int nc = 0, nh = 0;
+  for (int i = 0; i < n; i++) {
+    float v = t[i];
+    if (nc < k || v < cold[nc - 1]) {           // insert into ascending list
+      int j = nc < k ? nc++ : k - 1;
+      while (j > 0 && cold[j - 1] > v) { cold[j] = cold[j - 1]; j--; }
+      cold[j] = v;
+    }
+    if (nh < k || v > hot[nh - 1]) {            // insert into descending list
+      int j = nh < k ? nh++ : k - 1;
+      while (j > 0 && hot[j - 1] < v) { hot[j] = hot[j - 1]; j--; }
+      hot[j] = v;
+    }
+  }
+  lo = cold[k - 1];
+  hi = hot[k - 1];
+}
+
+static void followEdge(float& cur, bool& moving, float target, float a) {
+  if (fabsf(target - cur) > AUTO_DEADBAND) moving = true;
+  if (!moving) return;
+  cur += (target - cur) * a;
+  if (fabsf(target - cur) < 0.05f) moving = false;
+}
+
+void followRange(RangeFollow& r, float lo, float hi, float dt) {
+  if (!r.primed) { r.lo = lo; r.hi = hi; r.primed = true; r.movingLo = r.movingHi = false; return; }
+  if (dt < 0) dt = 0;
+  if (dt > 1) dt = 1;
+  float a = 1 - expf(-dt / AUTO_TAU);
+  followEdge(r.lo, r.movingLo, lo, a);
+  followEdge(r.hi, r.movingHi, hi, a);
+}
+
 void medianFilter(const float* in, float* out, int w, int h, uint8_t mode) {
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {

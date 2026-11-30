@@ -28,6 +28,14 @@ and in the web UI.
 
   Contrast within a scene is roughly halved compared with before. `range <lo> <hi>` still gives a fixed range
   with full contrast. This applies to the LCD and every viewer, because they all use the range the camera sends.
+- **Auto range no longer jumps or snaps.** The colour range chased every frame (30% a frame, faster at
+  higher frame rates) and used the scene's exact min and max. A single noisy pixel (measured: one pixel 2–4 °C
+  off for one frame, about once a second) could move the whole colour scale, and the colours could snap. Now:
+  - the four coldest and four hottest pixels are ignored (`robustSpan()`);
+  - the range moves only when the target is more than 0.5 °C away, then glides there with a 0.6 s time
+    constant, the same at any frame rate (`followRange()`).
+
+  On a still scene the range used to move on almost every frame (337 changes in 20 s); now it doesn't move.
 - **Boot screen shows the version.**
 - **USB: console output right after `stream off` could be cut in half.** `stream off` cleared a flag while the
   stream task was still printing a batch of `UI:` lines, so the next console output (for example a `snap`)
@@ -45,7 +53,7 @@ and in the web UI.
 - M. A. Chatterjee (@deftio): the case idea and parts list; the boot logo, version and auto-range reports; the
   cold-dark/hot-bright behaviour; one version source for the whole repository.
 - Claude (Anthropic), working in Claude Code: the case design, the logo renderer, the auto-range fix and tests,
-  the USB stream race fix and its hardware test, the single version source, and the dependency snapshot.
+  the auto-range hysteresis and outlier handling, the USB stream race fix and its hardware test, the single version source, and the dependency snapshot.
 
 ## v0.1.3 (2026-11-28)
 

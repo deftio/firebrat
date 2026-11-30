@@ -113,7 +113,9 @@ from `loop()` and the HTTP handler only.
 
 - Auto range (`autoRange()` in `src/imaging.cpp`) is half contrast, half absolute: the scene's range is averaged
   with a fixed 15–42 °C scale (constants in `imaging.h`), then stretched to keep the whole scene in view. Cold
-  should look dark and hot bright in every palette; change it there, with its tests.
+  should look dark and hot bright in every palette; change it there, with its tests. Its input ignores a few
+  outlier pixels (`robustSpan()`), and its output moves with a dead band and a time constant (`followRange()`),
+  so the colours never jump with sensor noise.
 - The MLX90640 refresh setting is the sub-page rate; full frames are half of it (`rateHz(idx) / 2`).
 - 8 and 16 fps need 1 MHz I2C (`setClockFor`); keep sensor wires short. 16 fps (32 Hz refresh) is the ceiling:
   64 Hz was tried and half-frames cannot be read in time (about 20% read errors).

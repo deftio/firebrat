@@ -66,6 +66,19 @@ void medianFilter(const float* in, float* out, int w, int h, uint8_t mode);
 #define AUTO_CONTRAST  0.5f    // 1 = pure min/max stretch, 0 = the fixed scale only
 void autoRange(float mn, float mx, float& lo, float& hi);
 
+// The scene's span for auto range: the AUTO_OUTLIERS coldest and hottest pixels are ignored, so one
+// noisy pixel (seen: a single pixel 2-4 deg C off for one frame) cannot move the whole colour scale.
+// A real hot or cold spot still shows, at the end colour.
+#define AUTO_OUTLIERS  4
+void robustSpan(const float* t, int n, float& lo, float& hi);
+
+// Hysteresis for the colour range: an edge moves only once its target is more than AUTO_DEADBAND
+// away, then glides to it with time constant AUTO_TAU seconds (the same at 4 and 16 fps).
+#define AUTO_DEADBAND  0.5f
+#define AUTO_TAU       0.6f
+struct RangeFollow { float lo = 0, hi = 0; bool movingLo = false, movingHi = false, primed = false; };
+void followRange(RangeFollow& r, float lo, float hi, float dtSeconds);
+
 // ---------------- frame encoding (bwserve `call thermal`) ----------------
 void base64Append(const uint8_t* in, size_t n, std::string& out);
 
