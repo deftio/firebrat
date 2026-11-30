@@ -24,7 +24,8 @@ node tools/render_images.js              # regenerate docs/img/*.png (needs Play
 
 Before finishing a change: `make test` and `make build` pass, and the pages in `docs/` load without console
 errors (`make serve`). With a camera attached, run `make test-hw`. A bug fix comes with a test that fails without it.
-CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on every push and PR.
+CI (`.github/workflows/ci.yml`) is deliberately minimal: one job running `make test` on pushes to main and PRs, plus the
+dependency snapshot on main. Firmware builds are not in CI; run `make build` yourself.
 
 ## Map
 

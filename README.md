@@ -4,7 +4,7 @@
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 
-[![Version](https://img.shields.io/badge/version-0.1.4-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.5-orange.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
@@ -137,7 +137,7 @@ All of these can be set from the web app, the console or the buttons. They are s
 | Denoise | **on** (auto-tuned), off | Temporal filter: averages still parts of the scene, shows changes bigger than the motion threshold at once. Auto-tune picks blend and threshold for the frame rate; the *Blend* and *Motion* sliders override them. |
 | Chess fix | **on**, off | Removes the offset between the two half-frames the sensor reads (a checkerboard that flips every frame). |
 | Median | off, **cross**, 3×3 | Spatial median on the 32×24 image. Cross (5-point) keeps 1-pixel details; 3×3 is smoother. Max, min and center are taken before the median, so a small hot spot still counts. |
-| Range | **auto**, held | Auto follows the scene, smoothed and at least 3 °C wide. Held keeps the current range, for comparing scenes. |
+| Range | **auto**, held | Auto follows the scene but is anchored to real temperature (half the scene's own range, half a fixed 15–42 °C scale), so cold things look dark and hot things bright. It ignores a few noisy pixels and glides rather than jumps. Held keeps the current range, for comparing scenes. |
 | Frame rate | 2, 4, 8, **16** fps | Always complete frames: the screen and browsers update only when both halves of a frame are in. 8 and 16 fps use 1 MHz I2C. Lower rates are less noisy (with denoise: about 0.27 °C frame-to-frame at 16 fps, 0.18 °C at 8). |
 | Flip | horizontal, vertical | To match how you mount the sensor. |
 
@@ -259,7 +259,10 @@ web/        index.html: the camera's bootstrap page (served from flash)
 docs/       the website (GitHub Pages), no build step: HTML pages, site.js, thermal.js (the frame painter,
             also embedded in the firmware), images, vendored bitwrench.js
 lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
-tools/      firebrat.py (host CLI), embed_web.py, render_images.js, mock_device.js, fixtures/
+tools/      firebrat.py (host CLI), embed_web.py, version.py, make_lcd_logo.py, deps_snapshot.py,
+            render_images.js, mock_device.js, fixtures/
+case/       printable case (OpenSCAD, parametric; draft, not yet printed)
+VERSION     the only place the version is set (`make version` writes the copies)
 test/       native C++ unit tests (Unity)
 tests/      js/ (node:test), py/ (unittest), hw/ (a camera on USB)
 ```
@@ -279,7 +282,7 @@ make build       # all three firmware targets
 | Python, `unittest` | `tools/firebrat.py`: rendering, PNG output, frame decoding, the recording format |
 | Hardware, `make test-hw` | The console, the sensor (no read errors), snapshots, 16 fps over USB with no skipped frames, button actions; over Bluetooth (with `pip install bleak`): the setup status and that a WiFi change outside the setup window is refused, not ignored. Never sends credentials or `forget` |
 
-CI runs the host tests and all three firmware builds on every push and pull request.
+CI runs only the host tests (`make test`), on pushes to `main` and on pull requests. Run `make build` locally before a release.
 
 ## Development
 
@@ -315,7 +318,7 @@ What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in 
 
 ## Version and licence
 
-**Version 0.1.4**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Version 0.1.5**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
 [BSD-2-Clause licence](LICENSE). Vendored code keeps its own licence:

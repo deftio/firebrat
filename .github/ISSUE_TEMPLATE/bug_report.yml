@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Firebrat version
-      description: First line of `status` at the console, e.g. "Firebrat 0.1.4 (bitwrench 2.1.16)"
+      description: First line of `status` at the console, e.g. "Firebrat 0.1.5 (bitwrench 2.1.16)"
     validations:
       required: true
   - type: dropdown

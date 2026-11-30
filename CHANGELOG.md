@@ -4,7 +4,16 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
-## v0.1.4 (2026-11-30)
+## v0.1.5 (2026-11-30)
+
+Everything below in v0.1.4, released together (v0.1.4 was never tagged), plus:
+
+### Changed
+- **CI is minimal:** one job runs the host tests (`make test`) on pushes to `main` and on pull requests; the
+  dependency snapshot still runs on `main`. The three firmware builds moved out of CI: run `make build` locally.
+- Docs brought up to date: auto range, project layout (`case/`, `VERSION`, new tools), CI.
+
+## v0.1.4 (2026-11-30, not released separately)
 
 ### Added
 - **Boot logo.** The T-Display-S3's screen shows the Firebrat logo while it starts. `tools/make_lcd_logo.py` renders

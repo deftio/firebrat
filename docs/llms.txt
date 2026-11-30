@@ -12,9 +12,9 @@ Key facts:
 - Snapshots/recordings: web app buttons (PNG, CSV, WebM video, JSON frames); console `snap` (SNAP:{json}); host CLI `tools/firebrat.py snap|record|render|cmd`. Recording format `firebrat-frames` v1 (base64 int16 centi-degrees per frame).
 - The camera serves plain HTTP on the local network; the HTTPS website cannot reach it over WiFi, so the website offers a USB (Web Serial) viewer instead.
 
-- Tests: `make test` (C++ imaging core natively with Unity, JS painter/protocol/site/consistency with node:test, Python host tool with unittest); `make test-hw` against a camera on USB. CI on every push.
+- Tests: `make test` (C++ imaging core natively with Unity, JS painter/protocol/site/consistency with node:test, Python host tool with unittest); `make test-hw` against a camera on USB. CI runs the host tests on pushes to main and PRs.
 - Security: no authentication or TLS on the local web app and Bluetooth view; WiFi changes only during a Bluetooth setup window; no telemetry (see SECURITY.md, PRIVACY.md).
-- Version 0.1.4, BSD-2-Clause.
+- Version 0.1.5, BSD-2-Clause.
 
 ## Docs
 
