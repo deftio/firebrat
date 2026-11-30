@@ -14,7 +14,7 @@
 #endif
 
 #define FB_NAME         "Firebrat"
-#define FB_VERSION      "0.1.3"
+#include "version.h"          // FB_VERSION, generated from VERSION by tools/version.py
 #define FB_HOSTNAME     "firebrat"   // default mDNS name: http://firebrat.local/
 
 // ---- T-Display-S3 (ST7789, 170x320, 8-bit parallel) ----

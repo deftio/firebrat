@@ -4,6 +4,49 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.4 (2026-11-30)
+
+### Added
+- **Boot logo.** The T-Display-S3's screen shows the Firebrat logo while it starts. `tools/make_lcd_logo.py` renders
+  `docs/img/logo.svg` (with headless Chrome) into `include/logo_lcd.h`; a test fails if the logo changes without it.
+- **Printable case** (`case/`, OpenSCAD, parametric) for the T-Display-S3, the MLX90640 breakout and a small LiPo.
+  It's a draft and hasn't been printed yet.
+- **Dependency graph.** GitHub now lists Firebrat's libraries (bitwrench, xelp, quikdown and the rest). CI submits
+  them on every push to `main` (`tools/deps_snapshot.py`), because GitHub can't read `platformio.ini` or vendored files.
+
+### Fixed
+- **Auto range: cold looks cold, hot looks hot.** Pointing at something cold made the screen bright. Auto range
+  stretched the scene's own min to max across the whole palette, so whatever was in view filled the middle of it,
+  and the middle is white in arctic and red in iron. Auto range is now half contrast, half absolute (`autoRange()`
+  in `src/imaging.cpp`):
+  - The scene's own range is averaged with a fixed 15–42 °C scale, so colour follows real temperature. Cool and
+    cold things are at the dark end, skin and hot things at the bright end, and a room-temperature wall
+    sits in the lower third.
+  - The window then stretches just enough to keep every pixel in view, so a freezer or a soldering iron still
+    shows detail.
+  - A flat scene is widened to 8° first, so sensor noise isn't stretched across the palette.
+
+  Contrast within a scene is roughly halved compared with before. `range <lo> <hi>` still gives a fixed range
+  with full contrast. This applies to the LCD and every viewer, because they all use the range the camera sends.
+- **Boot screen shows the version.**
+- **USB: console output right after `stream off` could be cut in half.** `stream off` cleared a flag while the
+  stream task was still printing a batch of `UI:` lines, so the next console output (for example a `snap`)
+  could have UI lines in the middle of it. This was the intermittent hardware-test failure noted in v0.1.2. The
+  stream task now prints each batch under a lock, and `stream off` waits for the batch to finish. A hardware
+  test reproduces the race (it failed 1 in 8 tries before the fix).
+
+### Changed
+- **The version is set in one place: `VERSION`.** Before, it was written by hand in 20 places across 12 files.
+  The firmware's `FB_VERSION` is generated from it at build time (`include/version.h`, by `tools/version.py`),
+  and the Makefile reads it. `make version` writes it into the README, the website pages, `llms.txt` and the bug
+  template. These have to stay static text, for search engines and GitHub. A test fails if any copy is stale.
+
+### Contributors
+- M. A. Chatterjee (@deftio): the case idea and parts list; the boot logo, version and auto-range reports; the
+  cold-dark/hot-bright behaviour; one version source for the whole repository.
+- Claude (Anthropic), working in Claude Code: the case design, the logo renderer, the auto-range fix and tests,
+  the USB stream race fix and its hardware test, the single version source, and the dependency snapshot.
+
 ## v0.1.3 (2026-11-28)
 
 No firmware or website changes since v0.1.2; this release only bumps the version.

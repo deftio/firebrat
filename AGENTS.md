@@ -30,7 +30,8 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
 
 | Path | Role |
 |------|------|
-| `src/config.h` | Pins, build variants (`FB_DISPLAY`, `FB_GENERIC_S3`), name/version |
+| `VERSION` | **The only place the version is set.** `tools/version.py` generates `include/version.h` (`FB_VERSION`) before each firmware build and writes the README, website pages, `llms.txt` and the bug template (`make version`); the Makefile reads it directly. A test fails if any copy is stale |
+| `src/config.h` | Pins, build variants (`FB_DISPLAY`, `FB_GENERIC_S3`), name |
 | `src/imaging.*` | **Pure core, no Arduino**: palettes, names and rate lookups, upscaler taps, chess fix, temporal filter, median, base64, `frameCall()` encoder. Unit-tested natively; put new pure logic here |
 | `src/thermal.*` | MLX90640 task (core 1): reads frames, runs the imaging pipeline, shared frame + colour range, live noise figures, I2C probe + bus recovery |
 | `src/display.*` | LCD (LovyanGFX), 4-tap separable upscaler; stubs when `FB_DISPLAY=0` |
@@ -47,6 +48,8 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
 | `tests/js/` | node:test suites: painter, protocol (against `tools/fixtures/ui-capture.txt`), `bitwrench-verify` on every UI the device mounts (vendored in `tests/js/vendor/`), website, cross-file consistency |
 | `tests/py/`, `tests/hw/` | Python host-tool tests; hardware smoke test (skips without a camera) |
 | `lib/` | Vendored: bitwrench embedded headers, Adafruit MLX90640 (trimmed manifest) |
+| `case/` | Printable case (OpenSCAD, parametric): T-Display-S3 + MLX90640 + LiPo. Draft: see `case/README.md` |
+| `tools/deps_snapshot.py` | Lists the dependencies for GitHub's dependency graph (CI job `deps`, pushes to main). Versions are read from the vendored files and `platformio.ini` |
 
 ## Rules
 
@@ -70,7 +73,7 @@ CI (`.github/workflows/ci.yml`) runs the host tests and the three builds on ever
   `docs/site.js` and are mirrored in `web/index.html`.
 - **Keep in step:** palettes and interpolation (`src/thermal.cpp` ↔ `docs/thermal.js` ↔ `tools/firebrat.py`); BLE UUIDs
   (`src/ble.cpp` ↔ `docs/setup.js`, `docs/camera.js`); element ids `fb-*` (`src/net.cpp` ↔ `docs/thermal.js`); interpolation
-  names (`src/settings.cpp` ↔ `docs/thermal.js`); `llms.txt` ↔ `docs/llms.txt` (identical); the header/footer markup shared by
+  names (`src/settings.cpp` ↔ `docs/thermal.js`); `llms.txt` ↔ `docs/llms.txt` (identical); `docs/img/logo.svg` ↔ `include/logo_lcd.h` (the LCD boot logo; regenerate with `python3 tools/make_lcd_logo.py`, needs Chrome; a test checks the SVG's hash); the header/footer markup shared by
   the six `docs/*.html` pages (a test in `tests/js/site.test.mjs` checks the tabs and footer links).
 - **Relaxed JSON from firmware:** messages use the `r{'...'}` form. Escape any user-supplied string with
   `bw::escape()` before it goes into a message.
@@ -108,6 +111,9 @@ from `loop()` and the HTTP handler only.
 
 ## Gotchas
 
+- Auto range (`autoRange()` in `src/imaging.cpp`) is half contrast, half absolute: the scene's range is averaged
+  with a fixed 15–42 °C scale (constants in `imaging.h`), then stretched to keep the whole scene in view. Cold
+  should look dark and hot bright in every palette; change it there, with its tests.
 - The MLX90640 refresh setting is the sub-page rate; full frames are half of it (`rateHz(idx) / 2`).
 - 8 and 16 fps need 1 MHz I2C (`setClockFor`); keep sensor wires short. 16 fps (32 Hz refresh) is the ceiling:
   64 Hz was tried and half-frames cannot be read in time (about 20% read errors).

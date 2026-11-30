@@ -200,6 +200,63 @@ static void test_cross_keeps_a_one_pixel_line_3x3_does_not() {
 }
 
 // ---------------- frame encoding ----------------
+// Where a value lands in the palette, 0 (dark end) to 1 (bright end).
+static float palettePos(float v, float lo, float hi) { return (v - lo) / (hi - lo); }
+
+// Where the scene's pixels land with auto range: positions of mn and mx (0 = dark end, 1 = bright).
+struct Placed { float lo, hi, at_mn, at_mx; };
+static Placed placed(float mn, float mx) {
+  Placed p;
+  autoRange(mn, mx, p.lo, p.hi);
+  p.at_mn = palettePos(mn, p.lo, p.hi);
+  p.at_mx = palettePos(mx, p.lo, p.hi);
+  return p;
+}
+
+static void test_auto_range_never_clips_the_scene() {
+  const float scenes[][2] = {{-25, -15}, {-18, 5}, {2, 22}, {20.5f, 21.5f}, {20, 34}, {22, 70}, {150, 300}};
+  for (auto& s : scenes) {
+    Placed p = placed(s[0], s[1]);
+    TEST_ASSERT_TRUE(p.lo <= s[0] && p.hi >= s[1]);
+    TEST_ASSERT_TRUE(p.hi - p.lo >= AUTO_MIN_SPAN - 0.001f);
+  }
+}
+
+static void test_auto_range_shows_cold_dark() {
+  // Regression: pointing at something cold made the screen bright (pure min/max stretch put the
+  // scene mid-palette, which is white in arctic).
+  TEST_ASSERT_TRUE(placed(4.8f, 5.2f).at_mx <= 0.25f);    // a uniformly cold view
+  TEST_ASSERT_TRUE(placed(-18, -10).at_mx <= 0.25f);       // inside a freezer
+  TEST_ASSERT_TRUE(placed(2, 22).at_mn <= 0.05f);          // ice water in a room: the ice is the darkest
+  // Regression (hardware check, 2026-11-30): a cool view (a window, an open fridge) came out pale blue
+  // in arctic with a 0-45 deg C scale. Its middle must sit near the dark end.
+  Placed cool = placed(12, 18);
+  TEST_ASSERT_TRUE(palettePos(15, cool.lo, cool.hi) <= 0.2f);
+}
+
+static void test_auto_range_shows_hot_bright() {
+  TEST_ASSERT_TRUE(placed(44.6f, 45.4f).at_mn >= 0.85f);   // a uniformly hot surface
+  TEST_ASSERT_TRUE(placed(22, 70).at_mx >= 0.99f);         // coffee in a room: the coffee is the brightest
+  TEST_ASSERT_TRUE(placed(22, 70).at_mn <= 0.3f);          // ...and the room stays dark
+}
+
+static void test_auto_range_puts_room_temperature_low_and_keeps_contrast() {
+  Placed wall = placed(20.5f, 21.5f);
+  float mid = palettePos(21.0f, wall.lo, wall.hi);
+  TEST_ASSERT_TRUE(mid > 0.2f && mid < 0.4f);
+  Placed hand = placed(22, 34);                             // a hand in front of a room
+  TEST_ASSERT_TRUE(hand.at_mx - hand.at_mn >= 0.35f);       // still clearly brighter than the room
+  TEST_ASSERT_TRUE(hand.at_mx >= 0.75f);
+}
+
+static void test_auto_range_is_continuous() {
+  float lo1, hi1, lo2, hi2;
+  autoRange(20.0f, 20.0f + AUTO_MIN_SPAN, lo1, hi1);       // where widening stops
+  autoRange(20.0f, 20.0f + AUTO_MIN_SPAN - 0.01f, lo2, hi2);
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, lo1, lo2);
+  TEST_ASSERT_FLOAT_WITHIN(0.02f, hi1, hi2);
+}
+
 static void test_base64_vectors() {
   std::string s;
   base64Append((const uint8_t*)"Man", 3, s);
@@ -259,6 +316,11 @@ int main(int, char**) {
   RUN_TEST(test_tuning_per_rate);
   RUN_TEST(test_median_removes_a_hot_pixel);
   RUN_TEST(test_cross_keeps_a_one_pixel_line_3x3_does_not);
+  RUN_TEST(test_auto_range_never_clips_the_scene);
+  RUN_TEST(test_auto_range_shows_cold_dark);
+  RUN_TEST(test_auto_range_shows_hot_bright);
+  RUN_TEST(test_auto_range_puts_room_temperature_low_and_keeps_contrast);
+  RUN_TEST(test_auto_range_is_continuous);
   RUN_TEST(test_base64_vectors);
   RUN_TEST(test_full_frame_roundtrip);
   RUN_TEST(test_compact_frame_roundtrip);

@@ -41,7 +41,7 @@
 
 <header class="fb_topnav">
   <nav class="fb_topnav_in" aria-label="Main">
-    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.3</span></a>
+    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.4</span></a>
     <div class="fb_tabs">
       <a href="./" class="fb_tab">Home</a>
       <a href="camera.html" class="fb_tab">Live camera</a>
@@ -108,7 +108,7 @@
 <h3>At power-up</h3>
 <ol>
   <li>Settings load from flash: WiFi, hostname, palette, frame rate, denoise and the rest.</li>
-  <li>The screen shows a splash.</li>
+  <li>The screen shows the Firebrat logo while it starts.</li>
   <li>The sensor is found. The camera tries the I2C pin pairs it knows (the T-Display-S3's connectors, then common generic pins), recovers the bus first in case a reset interrupted a transfer, and remembers the pins that worked.</li>
   <li>WiFi starts if a network is saved. The camera keeps retrying in the background if it can't connect.</li>
   <li>Bluetooth starts advertising as <code>Firebrat-XXXX</code> (the last four hex digits of its address). It stays discoverable whenever no phone or computer is connected to it.</li>
@@ -268,7 +268,7 @@ stream on                  switch the port to the live UI (see below)</code></pr
 
 <footer class="fb_footer">
   <div class="fb_footer_in">
-    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.3 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
+    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.4 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
     <nav class="fb_footer_links" aria-label="Footer">
       <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="how-it-works.html">How it works</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
     </nav>

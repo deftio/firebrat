@@ -1,4 +1,5 @@
-# Firebrat CI: host tests and all three firmware builds, on every push and PR.
+# Firebrat CI: host tests and all three firmware builds, on every push and PR;
+# on pushes to main, also the dependency snapshot for GitHub's dependency graph.
 # Actions are pinned to commit SHAs (the comment gives the release); Dependabot
 # proposes updates quarterly (.github/dependabot.yml).
 name: CI
@@ -56,3 +57,20 @@ jobs:
         run: pip install platformio==6.1.19
       - name: Build
         run: pio run -e ${{ matrix.env }}
+
+  deps:
+    # GitHub cannot read platformio.ini or vendored files, so list the dependencies for its
+    # dependency graph (Insights > Dependency graph) with the dependency submission API.
+    name: Dependency graph
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Submit dependency snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/deps_snapshot.py "$GITHUB_SHA" "$GITHUB_REF" > snapshot.json
+          gh api "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" --input snapshot.json

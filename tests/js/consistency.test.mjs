@@ -51,7 +51,7 @@ test('element ids the painter touches are mounted by the device', () => {
 });
 
 test('the version is the same everywhere', () => {
-  const v = read('src/config.h').match(/FB_VERSION\s+"([^"]+)"/)[1];
+  const v = read('VERSION').trim();   // the one source (tools/version.py writes the rest)
   for (const f of ['docs/index.html', 'docs/camera.html', 'docs/setup.html', 'docs/how-it-works.html', 'docs/docs.html', 'docs/404.html'])
     assert.ok(read(f).includes(`v${v}`), `${f} shows v${v}`);
   assert.ok(read('README.md').includes(`version-${v}-`), 'README badge');
@@ -65,4 +65,14 @@ test('theme seeds match between the camera page and the website', () => {
 
 test('llms.txt is the same in the repo and on the site', () => {
   assert.equal(read('llms.txt'), read('docs/llms.txt'));
+});
+
+test('the LCD boot logo was generated from the current logo.svg', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const svg = readFileSync(join(import.meta.dirname, '..', '..', 'docs/img/logo.svg'));
+  const want = createHash('sha256').update(svg).digest('hex');
+  assert.match(read('include/logo_lcd.h'), new RegExp(`logo\\.svg sha256: ${want}`),
+    'docs/img/logo.svg changed: run python3 tools/make_lcd_logo.py');
 });

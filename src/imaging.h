@@ -54,6 +54,18 @@ void temporalFilter(float* t, float* state, int n, float alpha, float follow, bo
 // Spatial median: mode 1 = cross (5-point), 2 = 3x3. Edges clamp. in != out.
 void medianFilter(const float* in, float* out, int w, int h, uint8_t mode);
 
+// ---------------- colour range ----------------
+// Auto range: half contrast, half absolute. The window is the scene's own range (a flat scene widened
+// to AUTO_MIN_SPAN around its middle) averaged with a fixed scale, AUTO_ABS_LO..AUTO_ABS_HI, and then
+// stretched just enough to keep the whole scene in view. So colour follows real temperature (cold
+// things dark, hot things bright, room temperature in the lower third), and differences within a scene still
+// show. The LCD and every viewer use the result, so they always agree.
+#define AUTO_MIN_SPAN  8.0f    // a flatter scene is widened to this, so noise is not stretched
+#define AUTO_ABS_LO    15.0f   // the fixed scale: 15 deg C at the dark end (cool things look dark)...
+#define AUTO_ABS_HI    42.0f   // ...42 deg C at the bright end (skin is bright, a room stays low)
+#define AUTO_CONTRAST  0.5f    // 1 = pure min/max stretch, 0 = the fixed scale only
+void autoRange(float mn, float mx, float& lo, float& hi);
+
 // ---------------- frame encoding (bwserve `call thermal`) ----------------
 void base64Append(const uint8_t* in, size_t n, std::string& out);
 

@@ -188,8 +188,8 @@ static void readTask(void*) {
     // Colour range: smoothed so auto-scaling does not flicker. The LCD and
     // every browser use these two numbers, so they always agree.
     if (settings.rangeAuto) {
-      float tlo = mn, thi = mx;
-      if (thi - tlo < 3) { float m = (thi + tlo) / 2; tlo = m - 1.5f; thi = m + 1.5f; }   // a flat scene is not all noise
+      float tlo, thi;
+      autoRange(mn, mx, tlo, thi);   // half contrast, half absolute (imaging.h)
       if (shared.seq == 0 || !wasAuto) { viewLo = tlo; viewHi = thi; }
       viewLo += (tlo - viewLo) * 0.3f;
       viewHi += (thi - viewHi) * 0.3f;

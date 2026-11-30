@@ -4,7 +4,7 @@
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 
-[![Version](https://img.shields.io/badge/version-0.1.3-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.4-orange.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
@@ -315,7 +315,7 @@ What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in 
 
 ## Version and licence
 
-**Version 0.1.3**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Version 0.1.4**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
 [BSD-2-Clause licence](LICENSE). Vendored code keeps its own licence:

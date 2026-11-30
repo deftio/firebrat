@@ -2,10 +2,11 @@
 
 ENVS = t-display-s3 t-display-s3-headless esp32s3-headless
 
-.PHONY: test test-native test-js test-py test-hw build flash monitor serve release-images help
+.PHONY: test test-native test-js test-py test-hw build flash monitor serve release-images version help
 
 help:
 	@echo "make test        host tests: C++ imaging core, JS painter/protocol/site/consistency, Python host tool"
+	@echo "make version     write VERSION into the README, website, llms.txt (tools/version.py)"
 	@echo "make test-hw     smoke test against a Firebrat on USB (needs pyserial)"
 	@echo "make build       build all three firmware targets"
 	@echo "make flash       build and flash t-display-s3"
@@ -43,7 +44,7 @@ serve:
 #   -upgrade.bin  the app only. Flash at 0x10000. Keeps saved WiFi and settings (NVS at 0x9000 is untouched).
 #   -full.bin     bootloader + partitions + app, merged. Flash at 0x0 on a new board. merge_bin pads the gaps
 #                 with 0xFF, so this image ERASES NVS (saved WiFi and settings). Never use it to upgrade.
-VERSION = $(shell sed -n 's/^\#define FB_VERSION *"\(.*\)"/\1/p' src/config.h)
+VERSION = $(shell cat VERSION)
 BUILD = .pio/build/t-display-s3
 BOOT_APP0 = $(HOME)/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
 release-images:
@@ -55,3 +56,6 @@ release-images:
 	  0x0 $(BUILD)/bootloader.bin 0x8000 $(BUILD)/partitions.bin 0xe000 $(BOOT_APP0) 0x10000 $(BUILD)/firmware.bin
 	cd dist && shasum -a 256 firebrat-v$(VERSION)-t-display-s3-upgrade.bin firebrat-v$(VERSION)-t-display-s3-full.bin > firebrat-v$(VERSION)-SHA256SUMS.txt
 	@cat dist/firebrat-v$(VERSION)-SHA256SUMS.txt
+
+version:
+	python3 tools/version.py

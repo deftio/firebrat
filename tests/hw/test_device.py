@@ -60,7 +60,7 @@ class Device(unittest.TestCase):
     def test_snap_is_a_plausible_frame(self):
         lines = run("snap", 3)
         snaps = [l for l in lines if l.startswith("SNAP:")]
-        # Seen once (not reproduced in 13 later runs): report what came back instead of a bare StopIteration.
+        # Report what came back instead of a bare StopIteration (see also the stream-off test above).
         self.assertTrue(snaps, "no SNAP: line; got %r" % [l[:100] for l in lines][:8])
         try:
             s = json.loads(snaps[0][5:])
@@ -89,6 +89,26 @@ class Device(unittest.TestCase):
             cam.close()
         self.assertGreater(len(seqs), 55, "frames received in 4 s")
         self.assertEqual(seqs[-1] - seqs[0] + 1, len(seqs), "skipped frames")
+
+    def test_console_output_right_after_stream_off_is_whole(self):
+        # Regression: `stream off` cleared a flag while the stream task was still printing a batch of
+        # UI: lines, so the next console output (a SNAP: line) was cut in half by them.
+        bad = []
+        cam = firebrat.Camera(PORT)
+        try:
+            for i in range(8):
+                cam.send("stream on")
+                list(cam.lines(0.6))
+                cam.send("stream off; snap")
+                snaps = [l for l in cam.lines(2) if l.startswith("SNAP:")]
+                try:
+                    json.loads(snaps[0][5:])
+                except (IndexError, ValueError):
+                    bad.append(snaps[0][:90] if snaps else "(no SNAP line)")
+        finally:
+            cam.send("stream off")
+            cam.close()
+        self.assertEqual(bad, [], "SNAP lines broken right after stream off")
 
     def test_button_action_over_usb(self):
         cam = firebrat.Camera(PORT)

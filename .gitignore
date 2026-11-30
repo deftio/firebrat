@@ -6,6 +6,7 @@ build/
 
 # Generated from web/ at build time
 include/web_assets.h
+include/version.h
 
 # Personal Claude Code settings: never committed
 .claude/

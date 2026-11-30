@@ -7,6 +7,7 @@
 #include "net.h"
 #include "settings.h"
 #include "thermal.h"
+#include "logo_lcd.h"   // tools/make_lcd_logo.py
 
 // ---------------- panel driver ----------------
 class LGFX_TDisplayS3 : public lgfx::LGFX_Device {
@@ -108,16 +109,21 @@ void displayBegin() {
   buildTables();
 }
 
+// Boot screen: the Firebrat logo on the left, name and status on the right (320 x 170).
 void displaySplash(const char* line1, const char* line2) {
   canvas.fillScreen(TFT_BLACK);
+  canvas.pushImage(10, (170 - LOGO_LCD_H) / 2, LOGO_LCD_W, LOGO_LCD_H, (const lgfx::rgb565_t*)LOGO_LCD);
+  const int cx = 10 + LOGO_LCD_W + (320 - 10 - LOGO_LCD_W) / 2;
   canvas.setTextDatum(middle_center);
   canvas.setFont(&fonts::FreeSansBold18pt7b);
   canvas.setTextColor(0xFD20);
-  canvas.drawString(FB_NAME, 160, 60);
+  canvas.drawString(FB_NAME, cx, 56);
   canvas.setFont(&fonts::Font2);
+  canvas.setTextColor(0xFD20);
+  canvas.drawString("v" FB_VERSION, cx, 84);
   canvas.setTextColor(TFT_LIGHTGREY);
-  canvas.drawString(line1, 160, 105);
-  canvas.drawString(line2, 160, 125);
+  canvas.drawString(line1, cx, 112);
+  canvas.drawString(line2, cx, 130);
   canvas.setTextDatum(top_left);
   canvas.pushSprite(0, 0);
 }

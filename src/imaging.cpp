@@ -139,6 +139,19 @@ static float medianOf(float* v, int n) {   // small n: insertion sort
   return v[n / 2];
 }
 
+void autoRange(float mn, float mx, float& lo, float& hi) {
+  float clo = mn, chi = mx;                       // the scene's own range...
+  if (chi - clo < AUTO_MIN_SPAN) {                // ...widened when it is flat
+    float m = (mn + mx) / 2;
+    clo = m - AUTO_MIN_SPAN / 2;
+    chi = m + AUTO_MIN_SPAN / 2;
+  }
+  lo = AUTO_CONTRAST * clo + (1 - AUTO_CONTRAST) * AUTO_ABS_LO;
+  hi = AUTO_CONTRAST * chi + (1 - AUTO_CONTRAST) * AUTO_ABS_HI;
+  if (lo > mn) lo = mn;                           // never clip the scene: a freezer still shows detail,
+  if (hi < mx) hi = mx;                           // a soldering iron still shows its tip
+}
+
 void medianFilter(const float* in, float* out, int w, int h, uint8_t mode) {
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {

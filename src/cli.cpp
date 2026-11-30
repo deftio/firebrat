@@ -25,6 +25,9 @@ static XelpCLI cliUsb, cliBle;
 static volatile bool streaming = false;     // USB live UI attached (camera page)
 static volatile bool streamStart = false;   // send the page first (done by the stream task)
 static UiFeed usbFeed;
+// Held by the stream task while it prints a batch of UI: lines, and by setStreaming() while it turns
+// the stream off, so console output after `stream off` never lands in the middle of a UI: line.
+static SemaphoreHandle_t usbLineLock = nullptr;
 
 static void usbOut(char c) { Serial.write(c); }
 static void usbBksp() { Serial.print("\b \b"); }
@@ -247,11 +250,13 @@ static void cmdBle(XelpCLI& c, int argc, const char** argv) {
 }
 
 static void setStreaming(bool on) {
+  if (!on && usbLineLock) xSemaphoreTake(usbLineLock, portMAX_DELAY);   // let the current batch finish
   streaming = on;
   // While the live UI streams, the console stays quiet so every UI: line is whole.
   XELP_SET_ECHO(*cliUsb.raw(), on ? XELP_ECHO_OFF : XELP_ECHO_NORMAL);
   XELP_SET_OUT_ENABLE(*cliUsb.raw(), on ? 0 : 1);
   if (on) streamStart = true;   // the stream task sends the page, so lines never interleave
+  if (!on && usbLineLock) xSemaphoreGive(usbLineLock);
 }
 
 static void cmdStream(XelpCLI& c, int argc, const char** argv) {
@@ -336,13 +341,20 @@ static void streamTask(void*) {
       netPageMessages(msgs);
     }
     netFeed(usbFeed, msgs);
-    for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
+    xSemaphoreTake(usbLineLock, portMAX_DELAY);
+    if (streaming)   // re-checked under the lock: `stream off` may have arrived while composing
+      for (auto& m : msgs) { Serial.print("UI:"); Serial.println(m.c_str()); }
+    xSemaphoreGive(usbLineLock);
   }
 }
 
 void cliLoop() {
   static bool started = false;
-  if (!started) { started = true; xTaskCreatePinnedToCore(streamTask, "usbui", 8192, nullptr, 1, nullptr, 1); }
+  if (!started) {
+    started = true;
+    usbLineLock = xSemaphoreCreateMutex();
+    xTaskCreatePinnedToCore(streamTask, "usbui", 8192, nullptr, 1, nullptr, 1);
+  }
   cliUsb.poll(Serial);
   char buf[64];
   int n;

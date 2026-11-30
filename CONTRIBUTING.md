@@ -50,6 +50,8 @@ tell you if one copy was missed.
 - One topic per PR. Describe what changed and why.
 - `make test` and `make build` pass. For firmware changes, say which board you tested on.
 - Add a line to `CHANGELOG.md` under the unreleased version.
+- The version is set only in `VERSION`. To change it, edit that file, run `make version`, and add a
+  `## v<version>` section to `CHANGELOG.md`.
 - Keep dependencies pinned. A new or updated dependency needs a reason, and a look at its publisher, source
   repository and release history.
 - Styles are written as data (`bw.css()` objects), not stylesheets. The device owns the UI: pages stay thin.
