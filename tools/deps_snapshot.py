@@ -43,6 +43,7 @@ def versions():
     bwv = next(iter(bw.values()))
     qd = grab("docs/vendor/quikdown.umd.min.js", r"@version (\d+\.\d+\.\d+)")
     mlx = grab("lib/Adafruit_MLX90640/library.json", r'"version":\s*"([^"]+)"')
+    busio = grab("lib/Adafruit_MLX90640/library.json", r'"name":\s*"Adafruit BusIO",\s*"version":\s*"([^"]+)"')
 
     ini = read("platformio.ini")
     pio = dict(re.findall(r"^\s+([\w-]+/[\w-]+)@([\d.]+)\s*$", ini, re.M))
@@ -56,6 +57,8 @@ def versions():
         "bitwrench": (bwv, "pkg:npm/bitwrench@%s" % bwv, "vendored"),
         "quikdown": (qd, "pkg:npm/quikdown@%s" % qd, "vendored"),
         "Adafruit_MLX90640": (mlx, "pkg:github/adafruit/Adafruit_MLX90640@%s" % mlx, "vendored"),
+        # fetched at build time: the vendored MLX90640 manifest pins it
+        "Adafruit_BusIO": (busio, "pkg:github/adafruit/Adafruit_BusIO@%s" % busio, "platformio.ini"),
     }
     for name, repo in github.items():
         if name not in pio:

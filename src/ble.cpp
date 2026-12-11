@@ -45,6 +45,10 @@ static size_t outpos = 0;
 static BLECharacteristic* nusTx;
 static std::string nusIn, nusOut;   // console in (from the phone) and out (to it)
 static portMUX_TYPE nusMux = portMUX_INITIALIZER_UNLOCKED;
+static portMUX_TYPE nusOutMux = portMUX_INITIALIZER_UNLOCKED;
+// Bluetooth console session: a new number for each connection, so nothing typed or printed for one
+// client ever reaches the next. Changed only under both locks.
+static volatile uint32_t nusSession = 0;
 static String name;
 static bool advertising = false;
 static volatile bool central = false;
@@ -94,11 +98,28 @@ static String statusJson(bool refusedNow = false) {
 
 class ServerCb : public BLEServerCallbacks {
   void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
+    newConsoleSession();
     central = true;
     connId = param->connect.conn_id;
     statusDirty = true;
   }
-  void onDisconnect(BLEServer*) override { central = false; advertising = false; streamOn = false; }
+  void onDisconnect(BLEServer*) override {
+    central = false;
+    advertising = false;
+    streamOn = false;
+    newConsoleSession();
+  }
+
+  // Drop the console bytes of the last client, both ways, and start a new session number.
+  static void newConsoleSession() {
+    portENTER_CRITICAL(&nusMux);
+    portENTER_CRITICAL(&nusOutMux);
+    nusIn.clear();
+    nusOut.clear();
+    nusSession++;
+    portEXIT_CRITICAL(&nusOutMux);
+    portEXIT_CRITICAL(&nusMux);
+  }
 };
 
 class WriteCb : public BLECharacteristicCallbacks {
@@ -142,6 +163,8 @@ class NusRxCb : public BLECharacteristicCallbacks {
   }
 };
 
+uint32_t bleCliSession() { return nusSession; }
+
 int bleCliRead(char* buf, int max) {
   portENTER_CRITICAL(&nusMux);
   int n = std::min((int)nusIn.size(), max);
@@ -150,12 +173,12 @@ int bleCliRead(char* buf, int max) {
   return n;
 }
 
-// Console output is written by the main loop (xelp) and sent by the BLE task.
-static portMUX_TYPE nusOutMux = portMUX_INITIALIZER_UNLOCKED;
-void bleCliPut(char c) {
+// Console output is written by the main loop (xelp) and sent by the BLE task. Output written for an
+// earlier session (a command still running when its client left) is dropped.
+void bleCliPut(char c, uint32_t session) {
   if (!central) return;
   portENTER_CRITICAL(&nusOutMux);
-  if (nusOut.size() < 16384) nusOut += c;   // a long `snap` is ~5 KB
+  if (session == nusSession && nusOut.size() < 16384) nusOut += c;   // a long `snap` is ~5 KB
   portEXIT_CRITICAL(&nusOutMux);
 }
 

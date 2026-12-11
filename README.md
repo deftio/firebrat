@@ -3,8 +3,9 @@
 **An open-source thermal camera you can build in an afternoon.**
 An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
+Sibling project: [Pixelbrat](https://github.com/deftio/pixelbrat) does the same for ESP32-S3 camera boards (live view, photos, recording, timelapse).
 
-[![Version](https://img.shields.io/badge/version-0.1.5-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.7-orange.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
@@ -318,17 +319,11 @@ What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in 
 
 ## Version and licence
 
-**Version 0.1.5**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Version 0.1.7**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
-[BSD-2-Clause licence](LICENSE). Vendored code keeps its own licence:
-
-| Component | Licence | Where |
-|-----------|---------|-------|
-| [bitwrench](https://github.com/deftio/bitwrench) 2.1.16 (embedded headers, browser build; `bitwrench-verify` for tests) | BSD-2-Clause | `lib/bitwrench/`, `docs/vendor/`, `tests/js/vendor/` |
-| [quikdown](https://github.com/deftio/quikdown) 1.3.3 | BSD-2-Clause | `docs/vendor/` |
-| [Adafruit MLX90640](https://github.com/adafruit/Adafruit_MLX90640) 1.1.1, with the Melexis driver | BSD; Apache-2.0 (Melexis) | `lib/Adafruit_MLX90640/` |
-
-Libraries fetched at build time (pinned in `platformio.ini`): [xelp](https://github.com/deftio/xelp) 0.3.5 (BSD-2-Clause),
-[LovyanGFX](https://github.com/lovyan03/LovyanGFX) 1.2.7 (MIT and BSD-2-Clause), [ESPAsyncWebServer and AsyncTCP](https://github.com/ESP32Async) (LGPL-3.0).
-If you distribute compiled firmware, the LGPL-3.0 terms of the last two apply to that binary.
+[BSD-2-Clause licence](LICENSE). It is built with other people's code, which keeps its own licence:
+bitwrench, quikdown and xelp (BSD-2-Clause), the Adafruit MLX90640 driver (BSD-3-Clause, with the Melexis driver
+under Apache-2.0), Adafruit BusIO (MIT), LovyanGFX (BSD-2-Clause and MIT), and ESPAsyncWebServer, AsyncTCP and the
+Arduino-ESP32 core (LGPL). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists each one, and every release attaches
+the full licence texts (`firebrat-v<version>-LICENSES.txt`) for anyone who passes the firmware on.

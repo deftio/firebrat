@@ -38,7 +38,8 @@ bool bleIsAdvertising();              // discoverable (not while a central is co
 bool bleIsConnected();                // a phone or computer is connected over Bluetooth
 bool bleIsStreaming();                // a live camera page is attached over Bluetooth
 bool bleSetupOpen();                  // WiFi credentials can be changed over Bluetooth now
-int bleCliRead(char* buf, int max);   // console bytes received over the Nordic UART Service
-void bleCliPut(char c);               // console output to the Bluetooth terminal
+uint32_t bleCliSession();                // changes on every Bluetooth connect and disconnect
+int bleCliRead(char* buf, int max);      // console bytes received over the Nordic UART Service
+void bleCliPut(char c, uint32_t session); // console output to the Bluetooth terminal (dropped if stale)
 const String& bleName();
 void bleNotifyStatus();               // push WiFi state to a connected setup page

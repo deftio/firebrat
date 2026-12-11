@@ -41,7 +41,7 @@
 
 <header class="fb_topnav">
   <nav class="fb_topnav_in" aria-label="Main">
-    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.5</span></a>
+    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.7</span></a>
     <div class="fb_tabs">
       <a href="./" class="fb_tab">Home</a>
       <a href="camera.html" class="fb_tab">Live camera</a>
@@ -172,7 +172,7 @@
 <h2 id="usb">USB: console, live view, host CLI</h2>
 <p>The USB cable is one serial port (the ESP32-S3's built-in USB) at 115200. Only one program can open it at a time, so close any serial monitor before using the live view or the host CLI.</p>
 <h3>The console</h3>
-<p>Type <code>help</code> for the list. The console runs on <a href="https://github.com/deftio/xelp">xelp</a>, with line editing, history, quoted arguments, <code>;</code> to chain commands, and a 256-byte line. The commands cover everything the web UI can do, and more:</p>
+<p>Type <code>help</code> for the list. The console runs on <a href="https://github.com/deftio/xelp">xelp</a>, with line editing, history, Ctrl+U to clear the line, quoted arguments, <code>;</code> to chain commands, and a 256-byte line. The commands cover everything the web UI can do, and more:</p>
 <pre><code>status                     WiFi, web, Bluetooth and sensor state, frame timing, read errors
 wifi "SSID" "password"     join a network (wifi scan, wifi forget)
 palette iron               iron | rainbow | gray | hot | arctic
@@ -209,7 +209,7 @@ stream on                  switch the port to the live UI (see below)</code></pr
 <h3>The live view over Bluetooth</h3>
 <p>The same page as USB, a different pipe. The page writes <code>stream on</code> to the command characteristic and the camera sends the UI messages as notifications, split to fit the negotiated packet size (the camera offers up to 517 bytes) and joined back into lines by the page. Bluetooth is slower than USB (about 17 KB/s), so frames travel in a <strong>compact form</strong>: one byte per pixel, scaled between a low and a high temperature, instead of two. That gives up to about 15 fps.</p>
 <h3>The Bluetooth console</h3>
-<p>A second console with the same commands as USB, over the Nordic UART Service that BLE terminal apps understand. Commands that could lock you out (WiFi, hostname, sensor pins, the setup window, reboot) only work while the setup window is open.</p>
+<p>A second console with the same commands as USB, over the Nordic UART Service that BLE terminal apps understand. It doesn't echo what you type, since terminal apps already show what you send. Each connection starts a fresh console: nothing the previous client typed, printed or left in its history carries over. Commands that could lock you out (WiFi, hostname, sensor pins, the setup window, reboot) only work while the setup window is open.</p>
 <h3>One connection at a time</h3>
 <p>While a phone or computer is connected, the camera stops advertising, so others can't find it. If the camera seems to have vanished, disconnect it from the other page or device first (the console's <code>status</code> shows <code>ble: connected</code> when something is attached).</p>
 
@@ -268,7 +268,7 @@ stream on                  switch the port to the live UI (see below)</code></pr
 
 <footer class="fb_footer">
   <div class="fb_footer_in">
-    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.5 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
+    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.7 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
     <nav class="fb_footer_links" aria-label="Footer">
       <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="how-it-works.html">How it works</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
     </nav>

@@ -46,10 +46,24 @@ class Device(unittest.TestCase):
         run("rate %s; palette %s" % (cls.rate, cls.palette))
 
     def test_console_lists_every_command(self):
-        names = [l.split("\t")[0] for l in run("help") if "\t" in l]
+        # xelp's help: name, two or more spaces, description (terminal contract TIO-20)
+        names = [re.split(r" {2,}", l)[0] for l in run("help") if re.search(r"^\S+ {2,}\S", l)]
         for cmd in ("status", "wifi", "snap", "stream", "median", "denoise", "rate", "reboot"):
             self.assertIn(cmd, names)
         self.assertGreaterEqual(len(names), 21)
+
+    def test_console_ends_every_line_with_crlf(self):
+        # xelp's own lines (help, Enter) end in LF and Arduino's println in CR LF; crlf(true) makes them agree
+        cam = firebrat.Camera(PORT)
+        try:
+            cam.send("help")
+            end, raw = time.time() + 1.5, b""
+            while time.time() < end:
+                raw += cam.s.read(65536)
+        finally:
+            cam.close()
+        self.assertIn(b"status", raw)
+        self.assertNotRegex(raw, rb"[^\r]\n", "a line ended in a bare LF")
 
     def test_sensor_runs_without_read_errors(self):
         out = "\n".join(run("status"))

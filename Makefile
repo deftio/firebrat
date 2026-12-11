@@ -54,7 +54,8 @@ release-images:
 	pio pkg exec --package tool-esptoolpy -- esptool.py --chip esp32s3 merge_bin \
 	  -o dist/firebrat-v$(VERSION)-t-display-s3-full.bin --flash_mode dio --flash_freq 80m --flash_size 16MB \
 	  0x0 $(BUILD)/bootloader.bin 0x8000 $(BUILD)/partitions.bin 0xe000 $(BOOT_APP0) 0x10000 $(BUILD)/firmware.bin
-	cd dist && shasum -a 256 firebrat-v$(VERSION)-t-display-s3-upgrade.bin firebrat-v$(VERSION)-t-display-s3-full.bin > firebrat-v$(VERSION)-SHA256SUMS.txt
+	python3 tools/notices.py dist/firebrat-v$(VERSION)-LICENSES.txt
+	cd dist && shasum -a 256 firebrat-v$(VERSION)-t-display-s3-upgrade.bin firebrat-v$(VERSION)-t-display-s3-full.bin firebrat-v$(VERSION)-LICENSES.txt > firebrat-v$(VERSION)-SHA256SUMS.txt
 	@cat dist/firebrat-v$(VERSION)-SHA256SUMS.txt
 
 version:

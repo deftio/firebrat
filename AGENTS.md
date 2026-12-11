@@ -50,6 +50,7 @@ dependency snapshot on main. Firmware builds are not in CI; run `make build` you
 | `tests/py/`, `tests/hw/` | Python host-tool tests; hardware smoke test (skips without a camera) |
 | `lib/` | Vendored: bitwrench embedded headers, Adafruit MLX90640 (trimmed manifest) |
 | `case/` | Printable case (OpenSCAD, parametric): T-Display-S3 + MLX90640 + LiPo. Draft: see `case/README.md` |
+| `LICENSE`, `THIRD_PARTY_NOTICES.md`, `tools/notices.py` | Firebrat is BSD-2-Clause; every bundled component and its licence is listed in `tools/notices.py` (and, for people, `THIRD_PARTY_NOTICES.md`). `make release-images` attaches the full licence texts. A test fails if a dependency has no entry |
 | `tools/deps_snapshot.py` | Lists the dependencies for GitHub's dependency graph (CI job `deps`, pushes to main). Versions are read from the vendored files and `platformio.ini` |
 
 ## Rules
@@ -61,10 +62,14 @@ dependency snapshot on main. Firmware builds are not in CI; run `make build` you
   vendored version (2.1.16); read the tag that matches `lib/bitwrench` after an upgrade. Note that the website's styles
   (`docs/site.js`) use their own light/dark tokens keyed on `bw_theme_alt` (theming.md's "Your own tokens" route) next to
   the generated theme for components. Change that as a whole, not piecemeal (see deftio/bitwrench#144).
-- **Console commands** are registered once in `registerCommands()` (`src/cli.cpp`) and serve both xelp instances. Over
-  Bluetooth, anything that can lock the owner out (WiFi, name, pins, setup window, reboot) goes through `locked()`.
-  xelp settings live in `include/xelp_ovr.h` (256-byte command buffer); `act {json}` lines bypass argv parsing via the
-  default handler.
+- **Console commands** live in one table, `XELP_CMD_TABLE(kCommands, XELP_CMD(handler, name, help), ...)` (`src/cli.cpp`), shared by both xelp consoles
+  (`XelpArduino`, each bound to its own `Stream`: `Serial`, or the Bluetooth NUS queue in `ble.cpp`, which starts a
+  fresh console for each connection with `restart()`). Terminal behaviour (echo, Enter, line endings, help layout) is xelp's
+  [terminal contract](https://github.com/deftio/xelp/blob/v0.4.5/docs/terminal.md); read it before changing console I/O. Handlers
+  take `XelpArduino&`, which is an Arduino `Print`: write to the console that ran the command. `help` is built into
+  xelp. Over Bluetooth, anything that can lock the owner out (WiFi, name, pins, setup window, reboot) goes through
+  `locked()`. xelp's one setting is `-DXELP_CMDBUFSZ=256` in `platformio.ini`; `act {json}` lines bypass argv
+  parsing via the unknown-command hook (`onUnknown`).
 - **The device owns the UI.** Pages are thin bootstraps. Compose UI in C++ with `bitwrench.h`/`bwserve.h`
   (`bw::nest`, `bw::array`, `bwserve::mount/patch/batch`) and push it as messages. Only code that cannot cross
   the wire lives in the page, exposed with `bw.registerRemote` and invoked by a `call` message.
@@ -87,7 +92,8 @@ dependency snapshot on main. Firmware builds are not in CI; run `make build` you
 - **Website SEO:** every page has a unique title, description, canonical URL, Open Graph/Twitter tags and
   JSON-LD in its `<head>`; page text is written in the HTML, not added by script.
 - **Dependencies are pinned.** Check publisher, source repo and release history before adding or bumping one.
-  Prefer vendoring a released artifact with its licence.
+  Prefer vendoring a released artifact with its licence. A new dependency goes in `tools/deps_snapshot.py`,
+  `tools/notices.py` and `THIRD_PARTY_NOTICES.md`.
 - **Wording:** describe the UI as "built with bitwrench.js". Do not call the project a test-bed or dogfood.
 - **Project files:** SECURITY.md (threat model: no auth or TLS on the local web app and Bluetooth view; WiFi
   changes gated by the setup window) and PRIVACY.md (no telemetry, nothing leaves the network) must stay true.

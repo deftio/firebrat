@@ -4,6 +4,47 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.7 (2026-12-13)
+
+v0.1.6 was never released; its changes are here.
+
+### Changed
+- **xelp 0.4.5** (was 0.3.5). The console is rewritten for its new C++ API and its terminal contract
+  ([docs/terminal.md](https://github.com/deftio/xelp/blob/v0.4.5/docs/terminal.md)):
+  - each console is an `XelpArduino` bound to a `Stream` (USB serial itself, or the Bluetooth queue), and is itself
+    an Arduino `Print`, so commands print straight to the console that ran them. The `CliPrint` adapter, the
+    per-console output callbacks and every `raw()` call are gone (xelp#24);
+  - the command table is one `XELP_CMD_TABLE` of `XELP_CMD(handler, name, help)` entries, in flash, with no size cap
+    (xelp#23, #34). A handler with the wrong signature fails the build with a message listing the accepted forms;
+  - `help` is built into xelp (xelp#22). Its descriptions are now aligned with spaces instead of a tab;
+  - every line ends in CR LF, including xelp's own (help, Enter), which used to end in a bare LF (xelp#28; the
+    default on Arduino since 0.4.5, xelp#36);
+  - Ctrl+U clears the line, and masked input stays out of the display and history (xelp#29; Firebrat masks nothing);
+  - the build has no xelp warnings (xelp#21);
+  - each console's prompt is set with `setPrompt()` in the default build (xelp#32), so `include/xelp_ovr.h` is gone:
+    the 256-byte command buffer is one build flag, `-DXELP_CMDBUFSZ=256`.
+
+  A line longer than 256 characters is now dropped instead of run truncated.
+- **Licence.** LICENSE names Firebrat as the BSD-2-Clause work. New `THIRD_PARTY_NOTICES.md` lists every bundled
+  component and its licence, and each release attaches `firebrat-v<version>-LICENSES.txt` with the full texts
+  (`tools/notices.py`), so passing on a firmware image carries the BSD, MIT, Apache-2.0 and LGPL notices with it.
+  A test fails if a dependency has no licence entry.
+- **Pixelbrat:** the README and the website's home page link to Firebrat's sibling project, firmware for ESP32-S3
+  camera boards.
+
+### Fixed
+- **Bluetooth console: a fresh console for each connection.** The next client used to inherit the previous one's
+  half-typed line and command history, and a quick reconnect could deliver the previous client's output to the new
+  one. Each connection is now a session: input and output queues are cleared on connect and disconnect, output is
+  tagged with its session, and the console starts a new session with xelp's `restart()` (TIO-06 and TIO-15).
+- **Adafruit BusIO was missing** from the dependency graph and the README's licence list. The MLX90640 driver needs it
+  (MIT, pinned to 1.17.0 by the vendored manifest).
+
+### Contributors
+- M. A. Chatterjee (@deftio): xelp 0.4.1 to 0.4.5 (the library changes Firebrat now uses) and the licence request.
+- Claude (Anthropic), working in Claude Code: the console port, the Bluetooth console sessions, the licence notices
+  and their tests, xelp issues #28, #29, #32, #34 and #36, and these notes.
+
 ## v0.1.5 (2026-11-30)
 
 Everything below in v0.1.4, released together (v0.1.4 was never tagged), plus:
