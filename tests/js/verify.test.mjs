@@ -13,8 +13,9 @@ const msgs = read('tools/fixtures/ui-capture.txt').split('\n')
 const ops = msgs.flatMap((m) => (m.type === 'batch' ? m.ops : [m]));
 const tacos = ops.filter((o) => o.taco !== undefined).map((o) => [o.type + ' ' + o.ref, o.taco]);
 
-test('the capture mounts the page, controls and quality cards', () => {
-  assert.deepEqual(tacos.map(([w]) => w).sort(), ['mount #app', 'mount #fb-controls-slot', 'mount #fb-quality-slot']);
+test('the capture mounts the page, controls, quality and stats (their labels carry the unit)', () => {
+  assert.deepEqual(tacos.map(([w]) => w).sort(),
+    ['mount #app', 'mount #fb-controls-slot', 'mount #fb-quality-slot', 'mount #fb-stats-slot']);
 });
 
 test('every TACO from the camera passes bitwrench-verify (wire mode, warnings fail too)', () => {

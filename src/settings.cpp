@@ -31,6 +31,7 @@ void settingsLoad() {
   settings.rangeAuto = prefs.getBool("rauto", true);
   settings.rangeLo = prefs.getFloat("rlo", 20);
   settings.rangeHi = prefs.getFloat("rhi", 35);
+  settings.unitF = prefs.getBool("unitf", false);
   settings.sda = prefs.getChar("sda", -1);
   settings.scl = prefs.getChar("scl", -1);
   prefs.end();
@@ -58,6 +59,7 @@ void settingsSave() {
   prefs.putBool("rauto", settings.rangeAuto);
   prefs.putFloat("rlo", settings.rangeLo);
   prefs.putFloat("rhi", settings.rangeHi);
+  prefs.putBool("unitf", settings.unitF);
   prefs.putChar("sda", settings.sda);
   prefs.putChar("scl", settings.scl);
   prefs.end();

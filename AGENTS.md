@@ -17,6 +17,7 @@ make test-hw                             # smoke test against a camera on USB
 make build                               # all three firmware targets
 pio run -e t-display-s3                  # also: t-display-s3-headless, esp32s3-headless
 pio run -e t-display-s3 -t upload        # flash (add --upload-port /dev/cu.usbmodemXXXX if needed)
+make site-images                         # the website Flash page's image (docs/firmware/), after a version bump
 pio device monitor                       # console at 115200; `help`, `status`, `frame`, `ui`
 node tools/mock_device.js capture.txt    # web UI without hardware (capture = `ui` output lines)
 node tools/render_images.js              # regenerate docs/img/*.png (needs Playwright installed)
@@ -44,6 +45,7 @@ dependency snapshot on main. Firmware builds are not in CI; run `make build` you
 | `docs/docs.html` | Docs page: renders `README.md` (fetched from `main`) with vendored quikdown.js and builds a TOC from its `##` headings |
 | `docs/how-it-works.html` | Hand-written deep dive: every connection (screen, WiFi, USB, Bluetooth), setup and the setup window, how the UI and consoles are served over each, the protocol. **Keep it true** when a route, characteristic, command or behaviour it describes changes |
 | `docs/` | The website, no build step: hand-written `*.html`; `site.js` (theme, styles as `bw.css` data, demo); `thermal.js` (the frame painter, shared with the firmware); `camera.js`, `setup.js`; `img/`; `vendor/` (bitwrench) |
+| `docs/flash.html`, `docs/flash.js`, `docs/firmware/` | The Flash page: installs or updates the firmware over Web Serial with vendored esptool-js 0.7.1 and pako 2.1.0 (`docs/vendor/`, as published on npm; `atob-lite.js` is a two-line shim). Keeping settings (the default) never writes NVS (`0x9000`-`0xdfff`). `tools/site_images.py` writes `docs/firmware/` (the release's `-full.bin` for each board in `TESTED`, plus `manifest.json` with SHA-256); `make test` checks it. Adapted from Pixelbrat's |
 | `tools/firebrat.py` | Host CLI: `snap`, `record`, `render`, `cmd` over USB; renders PNGs with the camera's palettes/interpolation (keep in step) |
 | `test/test_imaging/` | Native C++ unit tests for `src/imaging.cpp` (`pio test -e native`) |
 | `tests/js/` | node:test suites: painter, protocol (against `tools/fixtures/ui-capture.txt`), `bitwrench-verify` on every UI the device mounts (vendored in `tests/js/vendor/`), website, cross-file consistency |
@@ -80,14 +82,15 @@ dependency snapshot on main. Firmware builds are not in CI; run `make build` you
 - **Keep in step:** palettes and interpolation (`src/thermal.cpp` ↔ `docs/thermal.js` ↔ `tools/firebrat.py`); BLE UUIDs
   (`src/ble.cpp` ↔ `docs/setup.js`, `docs/camera.js`); element ids `fb-*` (`src/net.cpp` ↔ `docs/thermal.js`); interpolation
   names (`src/settings.cpp` ↔ `docs/thermal.js`); `llms.txt` ↔ `docs/llms.txt` (identical); `docs/img/logo.svg` ↔ `include/logo_lcd.h` (the LCD boot logo; regenerate with `python3 tools/make_lcd_logo.py`, needs Chrome; a test checks the SVG's hash); the header/footer markup shared by
-  the six `docs/*.html` pages (a test in `tests/js/site.test.mjs` checks the tabs and footer links).
+  the seven `docs/*.html` pages (a test in `tests/js/site.test.mjs` checks the tabs and footer links); the Flash page's image and the
+  `VERSION` (`make site-images` after a release, or the test fails).
 - **Relaxed JSON from firmware:** messages use the `r{'...'}` form. Escape any user-supplied string with
   `bw::escape()` before it goes into a message.
 - **Three transports, one message set:** anything sent over SSE must also work over USB and Bluetooth (`netFeed`/`UiFeed`;
   Bluetooth uses `compact` 8-bit frames). Never print to Serial in a way that breaks a `UI:` line while `stream on` is active.
 - **Sliders are patched, not re-mounted** (`tuneRev`/`tuneMessage`), so a drag is never interrupted; slider values are saved
   with `settingsSaveSoon()` (debounced flash writes).
-- **Page counter:** the six `docs/*.html` pages load GoatCounter (`count.v5.js` with its `sha384` integrity hash);
+- **Page counter:** the seven `docs/*.html` pages load GoatCounter (`count.v5.js` with its `sha384` integrity hash);
   `web/index.html` (the camera's own UI) never loads it. PRIVACY.md describes what it collects.
 - **Website SEO:** every page has a unique title, description, canonical URL, Open Graph/Twitter tags and
   JSON-LD in its `<head>`; page text is written in the HTML, not added by script.
@@ -133,4 +136,7 @@ from `loop()` and the HTTP handler only.
 - **Release images:** build them with `make release-images`, never by hand. A merged image flashed at `0x0`
   overwrites NVS (`0x9000`, saved WiFi and settings), because `merge_bin` pads gaps with `0xFF`. Only the `-full`
   image (new boards) is merged; upgrades use `-upgrade.bin` (the app) at `0x10000`.
+  Then `make site-images`, so the website's Flash page offers the same `-full.bin` (same SHA-256). The Flash page
+  writes that merged image in parts and skips NVS, so it is safe for upgrades there; never change `parts()` in
+  `docs/flash.js` to write it whole unless the user chose a clean install.
 - BLE notifications can be cut to the MTU, so the setup page re-reads the status characteristic on every notify.

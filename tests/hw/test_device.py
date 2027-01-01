@@ -65,6 +65,16 @@ class Device(unittest.TestCase):
         self.assertIn(b"status", raw)
         self.assertNotRegex(raw, rb"[^\r]\n", "a line ended in a bare LF")
 
+    def test_units_are_saved_across_a_reboot(self):
+        self.assertIn("units: F", "\n".join(run("units f")))
+        try:
+            run("reboot", wait=0.5)
+            time.sleep(8)   # boot, USB re-enumerates
+            self.assertIn("units: F", "\n".join(run("units")))
+            self.assertIn("Max \u00b0F", "\n".join(run("ui", wait=3)))
+        finally:
+            run("units c")
+
     def test_sensor_runs_without_read_errors(self):
         out = "\n".join(run("status"))
         self.assertIn("sensor:  running", out)
@@ -151,6 +161,8 @@ except ImportError:
 SVC = "8f3c0001-5a1e-4c2b-9d7e-6a7b48e1c0de"
 CH_CMD = "8f3c0004-5a1e-4c2b-9d7e-6a7b48e1c0de"
 CH_STATUS = "8f3c0005-5a1e-4c2b-9d7e-6a7b48e1c0de"
+NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # the Bluetooth console (src/ble.cpp)
+NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
 
 def ble(job):
@@ -183,6 +195,21 @@ class Bluetooth(unittest.TestCase):
         async def job(c):
             return "\n".join(run("status"))
         self.assertRegex(ble(job), r"ble:\s+connected")
+
+    def test_units_can_be_set_from_the_bluetooth_console(self):
+        # The Nordic UART console shares the USB console's commands; units is not locked (it cannot lock anyone out).
+        async def job(c):
+            out = bytearray()
+            await c.start_notify(NUS_TX, lambda _, d: out.extend(d))
+            await asyncio.sleep(0.5)
+            await c.write_gatt_char(NUS_RX, b"units f\r", response=True)
+            await asyncio.sleep(1.5)
+            return out.decode("utf-8", "replace")
+        try:
+            self.assertIn("units: F", ble(job))
+            self.assertIn("units: F", "\n".join(run("units")))   # the same, saved setting
+        finally:
+            run("units c")
 
     def test_a_write_outside_the_setup_window_is_refused_not_ignored(self):
         # Regression: "Forget saved WiFi" did nothing when the window was closed, with no

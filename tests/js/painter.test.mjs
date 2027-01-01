@@ -55,3 +55,12 @@ test('gradient() lists every palette stop', () => {
   const g = Firebrat.gradient('hot');
   assert.equal((g.match(/#[0-9a-f]{6}/g) || []).length, Firebrat.PALETTES.hot.length);
 });
+
+test('units: frames are degrees C; the read-outs follow the frame\'s unit', () => {
+  assert.equal(Firebrat.inUnit(100, { unit: 'F' }), 212);
+  assert.equal(Firebrat.inUnit(-40, { unit: 'F' }), -40);
+  assert.equal(Firebrat.inUnit(36.6, { unit: 'C' }), 36.6);
+  assert.equal(Firebrat.inUnit(36.6, {}), 36.6);             // older firmware sends no unit: C
+  assert.equal(Firebrat.unitLabel({ unit: 'F' }), '°F');
+  assert.equal(Firebrat.unitLabel({}), '°C');
+});

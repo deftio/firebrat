@@ -1,0 +1,13 @@
+{
+  "version": "0.1.8",
+  "images": [
+    {
+      "board": "t-display-s3",
+      "label": "LilyGO T-Display-S3 (16 MB flash)",
+      "tested": "a LilyGO T-Display-S3 (N16R8) with an MLX90640",
+      "file": "firebrat-v0.1.8-t-display-s3-full.bin",
+      "size": 1694752,
+      "sha256": "6c8f191a4ee4e63a6b10391c352b9f576ed8c3f1173492d8d73daac7f21f1cbf"
+    }
+  ]
+}

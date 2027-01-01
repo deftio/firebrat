@@ -7,7 +7,9 @@
  *
  *   {v:1, type:'call', name:'thermal', args:[{w,h,pal,interp,lo,hi,px}]}
  *
- * px is the frame as little-endian int16 centi-degrees C, base64.
+ * px is the frame as little-endian int16 centi-degrees C, base64. unit ('C' or
+ * 'F') is how people want to read it: the hover read-out and snapshot captions
+ * convert, while the data (CSV, recordings) stays in degrees C.
  *
  * window.Firebrat.paint() is also used by the website's live demo.
  * Buttons that only make sense in the browser (pause, save PNG/CSV, theme)
@@ -117,7 +119,11 @@
     return t;
   }
 
-  window.Firebrat = { PALETTES: PALETTES, INTERP: ['nearest', 'bilinear', 'bicubic'], paint: paint, decode: decode, gradient: gradient };
+  // Degrees C to the unit the device asked for ('C' when it did not say).
+  function inUnit(c, d) { return d && d.unit === 'F' ? c * 1.8 + 32 : c; }
+  function unitLabel(d) { return d && d.unit === 'F' ? '°F' : '°C'; }
+
+  window.Firebrat = { PALETTES: PALETTES, INTERP: ['nearest', 'bilinear', 'bicubic'], paint: paint, decode: decode, gradient: gradient, inUnit: inUnit, unitLabel: unitLabel };
 
   // ---------------- styles, as data ----------------
   var white = 'linear-gradient(#fff,#fff)';
@@ -179,7 +185,7 @@
     var x = Math.floor((e.clientX - r.left) / r.width * frame.w);
     var y = Math.floor((e.clientY - r.top) / r.height * frame.h);
     if (x < 0 || y < 0 || x >= frame.w || y >= frame.h) return;
-    tip.textContent = frame.t[y * frame.w + x].toFixed(1) + ' °C';
+    tip.textContent = inUnit(frame.t[y * frame.w + x], frame.d).toFixed(1) + ' ' + unitLabel(frame.d);
     tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 70) + 'px';
     tip.style.top = (e.clientY - r.top + 12) + 'px';
@@ -213,10 +219,11 @@
     stops.forEach(function (s, k) { g.addColorStop(k / (stops.length - 1), '#' + ('00000' + s.toString(16)).slice(-6)); });
     c.fillStyle = g; c.fillRect(16, CH + 10, CW - 32, 10);
     c.fillStyle = '#e7e5e4'; c.font = '13px ui-monospace, Menlo, monospace'; c.textBaseline = 'top';
-    c.textAlign = 'left'; c.fillText(d.lo.toFixed(1) + ' °C', 16, CH + 24);
-    c.textAlign = 'right'; c.fillText(d.hi.toFixed(1) + ' °C', CW - 16, CH + 24);
+    var u = unitLabel(d);
+    c.textAlign = 'left'; c.fillText(inUnit(d.lo, d).toFixed(1) + ' ' + u, 16, CH + 24);
+    c.textAlign = 'right'; c.fillText(inUnit(d.hi, d).toFixed(1) + ' ' + u, CW - 16, CH + 24);
     c.textAlign = 'center';
-    c.fillText('max ' + mx.toFixed(1) + '   min ' + mn.toFixed(1) + '   °C', CW / 2, CH + 24);
+    c.fillText('max ' + inUnit(mx, d).toFixed(1) + '   min ' + inUnit(mn, d).toFixed(1) + '   ' + u, CW / 2, CH + 24);
     c.fillStyle = '#9d9aa1'; c.font = '11px ui-monospace, Menlo, monospace';
     c.textAlign = 'left'; c.fillText('Firebrat · ' + d.pal + ' · ' + d.interp, 16, CH + 44);
     c.textAlign = 'right'; c.fillText(new Date(f.at).toLocaleString(), CW - 16, CH + 44);

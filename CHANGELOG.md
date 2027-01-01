@@ -4,6 +4,28 @@ All notable changes to Firebrat are listed here. Versions match git tags and
 [GitHub releases](https://github.com/deftio/firebrat/releases); the firmware reports its version in `status`
 and in the web UI.
 
+## v0.1.8 (2027-01-01)
+
+### Added
+- **Flash page** ([flash.html](https://deftio.github.io/firebrat/flash.html)): install or update Firebrat from Chrome or
+  Edge over USB, with nothing to install. Plug the camera in, pick the T-Display-S3 (the site's copy of the release's
+  `-full.bin`, checked against its SHA-256) or a file of your own, and click *Connect and flash*. Saved WiFi and
+  settings are kept by default: the page writes the bootloader, partition table and app, as `pio run -t upload` does,
+  and skips NVS; a clean install erases the whole flash after asking. It uses Espressif's esptool-js 0.7.1 and pako
+  2.1.0, vendored as published on npm. `tools/site_images.py` (`make site-images`) publishes the image; tests check
+  the manifest, the vendored files and that an update never writes NVS. Adapted from Pixelbrat's Flash page.
+- **°C / °F**: a *Units* switch in the web UI's controls (WiFi, USB and Bluetooth views alike), and `units c|f` at the
+  console (USB or Bluetooth). It changes every temperature people read: max / center / min, the colour scale, noise
+  figures, the motion slider, hover read-outs, snapshot and video captions, and the LCD. It is saved with the other
+  settings. Data stays in
+  °C (CSV, data recordings, `/api/frame`, `frame`, `snap`, `range`), and the painter's frames carry `'unit'`
+  (`tools/firebrat.py record` reads frames with or without it). Hardware tests check that it survives a reboot and
+  can be set from the Bluetooth console.
+
+### Contributors
+- M. A. Chatterjee (@deftio): the idea, from Pixelbrat's Flash page; the °F request.
+- Claude (Anthropic), working in Claude Code: the Flash page port, the units switch, their tests and these notes.
+
 ## v0.1.7 (2026-12-13)
 
 v0.1.6 was never released; its changes are here.

@@ -111,6 +111,11 @@ static std::string esc(const String& s) { return bw::escape(s.c_str()); }
 
 #define DEG "\xC2\xB0"   // degree sign, UTF-8
 
+// The unit people read (settings.unitF). Values on the wire to the painter stay in C.
+static const char* unit() { return settings.unitF ? DEG "F" : DEG "C"; }
+static float tU(float c) { return tempIn(c, settings.unitF); }
+static float dU(float dc) { return deltaIn(dc, settings.unitF); }
+
 static std::string btn(const char* label, const char* action, bool active, const char* id = nullptr) {
   std::string a = std::string("'class':'bw_bccl_btn bw_bccl_btn_sm ") +
                   (active ? "bw_primary" : "bw_bccl_btn_outline bw_primary") + " bw_act_" + action + "'";
@@ -176,6 +181,7 @@ static std::string controlsTaco() {
                      btn("Hold range", "range-hold", !settings.rangeAuto),
                      btn("Flip H", "flip-h", settings.flipH),
                      btn("Flip V", "flip-v", settings.flipV)}),
+      group("Units", {btn(DEG "C", "unit-c", !settings.unitF), btn(DEG "F", "unit-f", settings.unitF)}),
   }));
 }
 
@@ -187,7 +193,8 @@ static std::string slider(const char* label, const char* id, const char* action,
   snprintf(attrs, sizeof attrs,
            "'type':'range','id':'%s','class':'fb_slider bw_act_%s','min':'%g','max':'%g','step':'%g',"
            "'value':'%g','aria-label':'%s'", id, action, lo, hi, step, value, label);
-  snprintf(val, sizeof val, "%.2f%s", value, unit);
+  if (unit[0]) snprintf(val, sizeof val, "%.2f %s", dU(value), unit);   // a difference in the unit shown
+  else snprintf(val, sizeof val, "%.2f", value);
   snprintf(vid, sizeof vid, "%s-v", id);
   return bw::nest("label", "fb_slider_row", bw::array({
       bw::taco("span", "fb_slider_label", label),
@@ -213,7 +220,7 @@ static std::string qualityTaco() {
                         bw::taco_attr("button", autoClass() + ",'id':'fb-dn-auto'", "Auto-tune"),
                         btn("Chess fix", "dn-chess", settings.dechess)}),
       slider("Blend", "fb-dn-alpha", "dn-alpha", 0.05f, 1.0f, 0.01f, tu.alpha, ""),
-      slider("Motion", "fb-dn-follow", "dn-follow", 0.3f, 6.0f, 0.1f, tu.follow, " " DEG "C"),
+      slider("Motion", "fb-dn-follow", "dn-follow", 0.3f, 6.0f, 0.1f, tu.follow, unit()),
       group("Median", med),
       bw::nest("div", "fb_noise", bw::array({
           bw::taco("span", "bw_text_muted", "Change/frame"), bw::taco_id("span", "fb-noise", "--"),
@@ -226,7 +233,7 @@ static std::string tuneMessage() {
   DenoiseTuning tu = thermalTuning();
   char a[16], f[24], av[48], fv[48];
   snprintf(a, sizeof a, "%.2f", tu.alpha);
-  snprintf(f, sizeof f, "%.2f " DEG "C", tu.follow);
+  snprintf(f, sizeof f, "%.2f %s", dU(tu.follow), unit());
   snprintf(av, sizeof av, "'value':'%.2f'", tu.alpha);
   snprintf(fv, sizeof fv, "'value':'%.1f'", tu.follow);
   return bwserve::batch({bwserve::patch("fb-dn-alpha-v", a), bwserve::patch("fb-dn-follow-v", f),
@@ -251,6 +258,13 @@ static std::string infoTaco() {
       infoRow("Viewers", "fb-viewers", "--"),
       infoRow("Firmware", "fb-fw", FB_NAME " " FB_VERSION " / bitwrench " BITWRENCH_EMBEDDED_VERSION),
   }));
+}
+
+// Max / center / min carry the unit in their labels, so they are re-mounted when it changes.
+static std::string statsTaco() {
+  std::string mx = std::string("Max ") + unit(), ct = std::string("Center ") + unit(), mn = std::string("Min ") + unit();
+  return bw::nest("div", "fb_stats", bw::array({stat(mx.c_str(), "fb-max"), stat(ct.c_str(), "fb-ctr"),
+                                                stat(mn.c_str(), "fb-min"), stat("Frames/s", "fb-fps")}));
 }
 
 static std::string pageTaco() {
@@ -285,8 +299,7 @@ static std::string pageTaco() {
   }));
 
   std::string side = bw::nest("div", "fb_side", bw::array({
-      bw::nest("div", "fb_stats", bw::array({stat("Max " DEG "C", "fb-max"), stat("Center " DEG "C", "fb-ctr"),
-                                              stat("Min " DEG "C", "fb-min"), stat("Frames/s", "fb-fps")})),
+      bw::nest_attr("div", "'id':'fb-stats-slot'", statsTaco()),
       card("Controls", bw::nest_attr("div", "'id':'fb-controls-slot'", controlsTaco())),
       card("Image quality", bw::nest_attr("div", "'id':'fb-quality-slot'", qualityTaco())),
       card("Device", infoTaco()),
@@ -305,7 +318,8 @@ static std::string pageTaco() {
 
 // After a settings change: re-mount the controls (active states) and restyle the bar.
 static std::string controlsMessage() {
-  return bwserve::batch({bwserve::mount("#fb-controls-slot", controlsTaco()),
+  return bwserve::batch({bwserve::mount("#fb-stats-slot", statsTaco()),
+                         bwserve::mount("#fb-controls-slot", controlsTaco()),
                          bwserve::mount("#fb-quality-slot", qualityTaco()),
                          bwserve::patch_attr("fb-bar", "", barStyle())});
 }
@@ -322,18 +336,18 @@ void netSettingsChanged() { uiRev++; }
 static std::string frameMessage(const ThermalFrame& f, bool compact = false) {
   float lo = f.lo, hi = f.hi;
   std::string call = frameCall(f.t, MLX_W, MLX_H, f.seq, PALETTES[settings.palette % PALETTE_COUNT].name,
-                               INTERP_NAMES[settings.interp % 3], lo, hi, compact);
+                               INTERP_NAMES[settings.interp % 3], lo, hi, compact, settings.unitF ? 'F' : 'C');
 
   char mx[12], mn[12], ct[12], fp[12], l[16], h[24];
-  snprintf(mx, sizeof mx, "%.1f", f.tmax);
-  snprintf(mn, sizeof mn, "%.1f", f.tmin);
-  snprintf(ct, sizeof ct, "%.1f", f.tcenter);
+  snprintf(mx, sizeof mx, "%.1f", tU(f.tmax));
+  snprintf(mn, sizeof mn, "%.1f", tU(f.tmin));
+  snprintf(ct, sizeof ct, "%.1f", tU(f.tcenter));
   snprintf(fp, sizeof fp, "%.1f", f.fps);
-  snprintf(l, sizeof l, "%.1f " DEG "C", lo);
-  snprintf(h, sizeof h, "%.1f " DEG "C%s", hi, settings.rangeAuto ? "" : " (held)");
+  snprintf(l, sizeof l, "%.1f %s", tU(lo), unit());
+  snprintf(h, sizeof h, "%.1f %s%s", tU(hi), unit(), settings.rangeAuto ? "" : " (held)");
   char nz[16], sp[16];
-  snprintf(nz, sizeof nz, "%.2f " DEG "C", thermalNoiseTemporal());
-  snprintf(sp, sizeof sp, "%.2f " DEG "C", thermalNoiseSpeckle());
+  snprintf(nz, sizeof nz, "%.2f %s", dU(thermalNoiseTemporal()), unit());
+  snprintf(sp, sizeof sp, "%.2f %s", dU(thermalNoiseSpeckle()), unit());
   return bwserve::batch({call, bwserve::patch("fb-max", mx), bwserve::patch("fb-min", mn),
                          bwserve::patch("fb-ctr", ct), bwserve::patch("fb-fps", fp),
                          bwserve::patch("fb-lo", l), bwserve::patch("fb-hi", h),
@@ -467,6 +481,8 @@ void netHandleAction(const char* body) {
     settings.flipH = !settings.flipH;
   } else if (strcmp(a, "flip-v") == 0) {
     settings.flipV = !settings.flipV;
+  } else if (strcmp(a, "unit-c") == 0 || strcmp(a, "unit-f") == 0) {
+    settings.unitF = a[5] == 'f';
   } else {
     viewChanged = false;
   }

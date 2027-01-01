@@ -108,6 +108,15 @@ class Protocol(unittest.TestCase):
         t = firebrat.decode_frame({"px": px}, N)
         self.assertTrue(all(-40 < v < 300 for v in t))
 
+    def test_record_regex_reads_frames_with_and_without_a_unit(self):
+        # v0.1.8 added 'unit' (how the page shows temperatures; values stay C). Older firmware has none.
+        for extra in ("", "'unit':'F',", "'unit':'C',"):
+            ln = "r{'v':1,'type':'call','name':'thermal','args':[{'w':32,'h':24,'seq':5,'pal':'iron'," \
+                 "'interp':'bicubic','lo':20.00,'hi':30.00,%s'px':'AAAA'}]}" % extra
+            m = firebrat.FRAME_RE.search(ln)
+            self.assertTrue(m, extra)
+            self.assertEqual(m.groups()[7], "AAAA")
+
     def test_snap_line_shape(self):
         """The fields `snap` prints (src/cli.cpp) are the ones cmd_snap reads."""
         cli = text("src/cli.cpp")

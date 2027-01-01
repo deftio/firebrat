@@ -5,7 +5,7 @@ An MLX90640 heat sensor plus a LilyGO T-Display-S3 (or any ESP32-S3).
 Watch the heat map on its screen, or in a browser over WiFi, USB or Bluetooth.
 Sibling project: [Pixelbrat](https://github.com/deftio/pixelbrat) does the same for ESP32-S3 camera boards (live view, photos, recording, timelapse).
 
-[![Version](https://img.shields.io/badge/version-0.1.7-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.8-orange.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![CI](https://github.com/deftio/firebrat/actions/workflows/ci.yml/badge.svg)](https://github.com/deftio/firebrat/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/ESP32--S3-PlatformIO-teal.svg)](platformio.ini)
@@ -36,14 +36,16 @@ The name comes from the firebrat, a small insect that loves the heat.
 ## Quick start
 
 1. **Connect** an MLX90640 breakout to either 4-pin connector on a LilyGO T-Display-S3.
-2. **Flash** with [PlatformIO](https://platformio.org/):
+2. **Flash** from the browser: open the [Flash page](https://deftio.github.io/firebrat/flash.html) in Chrome or Edge,
+   plug the camera in by USB, choose the T-Display-S3 and click *Connect and flash*. Nothing to install, and your
+   WiFi and settings are kept. Or with [PlatformIO](https://platformio.org/):
    ```sh
    git clone https://github.com/deftio/firebrat
    cd firebrat
    pio run -e t-display-s3 -t upload
    ```
    The heat map appears on the screen straight away.
-   No PlatformIO? Each [release](https://github.com/deftio/firebrat/releases) has two images. On a new board,
+   With esptool instead: each [release](https://github.com/deftio/firebrat/releases) has two images. On a new board,
    flash `-full.bin` at `0x0`. To upgrade, flash `-upgrade.bin` at `0x10000`, which keeps your WiFi and settings
    (the full image erases them).
 3. **Join WiFi.** Type `wifi "My Network" "my password"` in the console (`pio device monitor`),
@@ -141,6 +143,7 @@ All of these can be set from the web app, the console or the buttons. They are s
 | Range | **auto**, held | Auto follows the scene but is anchored to real temperature (half the scene's own range, half a fixed 15–42 °C scale), so cold things look dark and hot things bright. It ignores a few noisy pixels and glides rather than jumps. Held keeps the current range, for comparing scenes. |
 | Frame rate | 2, 4, 8, **16** fps | Always complete frames: the screen and browsers update only when both halves of a frame are in. 8 and 16 fps use 1 MHz I2C. Lower rates are less noisy (with denoise: about 0.27 °C frame-to-frame at 16 fps, 0.18 °C at 8). |
 | Flip | horizontal, vertical | To match how you mount the sensor. |
+| Units | **°C**, °F | How temperatures are shown on the screen and in every live view (WiFi, USB, Bluetooth), including hover read-outs and snapshot captions. Data stays in °C: CSV, recordings, `/api/frame` and the console's `frame`, `snap` and `range`. |
 
 Interpolation only changes the picture. Readouts, hover temperatures and CSV exports use the 32×24 values.
 
@@ -214,6 +217,7 @@ median off | cross | 3x3
 rate [fps]                  1 | 2 | 4 | 8 | 16
 range auto | range <lo> <hi>
 flip h | flip v
+units c | units f           temperatures shown in C or F (data stays in C)
 snap [csv]                  one snapshot: SNAP:{json} line (or the CSV grid)
 frame                       print the current 32x24 frame as CSV (degrees C)
 ui                          print the UI messages a browser receives
@@ -258,9 +262,10 @@ The website's [How it works](https://deftio.github.io/firebrat/how-it-works.html
 src/        firmware: thermal (sensor + denoise), display (LCD), net (WiFi, web, UI), ble, cli, settings
 web/        index.html: the camera's bootstrap page (served from flash)
 docs/       the website (GitHub Pages), no build step: HTML pages, site.js, thermal.js (the frame painter,
-            also embedded in the firmware), images, vendored bitwrench.js
+            also embedded in the firmware), flash.js (the Flash page), firmware/ (its image), images,
+            vendored bitwrench.js, esptool-js and pako
 lib/        vendored: bitwrench embedded headers, Adafruit MLX90640
-tools/      firebrat.py (host CLI), embed_web.py, version.py, make_lcd_logo.py, deps_snapshot.py,
+tools/      firebrat.py (host CLI), embed_web.py, version.py, make_lcd_logo.py, deps_snapshot.py, site_images.py,
             render_images.js, mock_device.js, fixtures/
 case/       printable case (OpenSCAD, parametric; draft, not yet printed)
 VERSION     the only place the version is set (`make version` writes the copies)
@@ -319,7 +324,7 @@ What the camera and the website do with your data: [PRIVACY.md](PRIVACY.md) (in 
 
 ## Version and licence
 
-**Version 0.1.7**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Version 0.1.8**. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Firebrat is © 2026 M. A. Chatterjee ([deftio](https://github.com/deftio)), released under the
 [BSD-2-Clause licence](LICENSE). It is built with other people's code, which keeps its own licence:

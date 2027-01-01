@@ -2,7 +2,7 @@
 
 ENVS = t-display-s3 t-display-s3-headless esp32s3-headless
 
-.PHONY: test test-native test-js test-py test-hw build flash monitor serve release-images version help
+.PHONY: test test-native test-js test-py test-hw build flash monitor serve release-images site-images version help
 
 help:
 	@echo "make test        host tests: C++ imaging core, JS painter/protocol/site/consistency, Python host tool"
@@ -13,6 +13,7 @@ help:
 	@echo "make monitor     USB console (115200)"
 	@echo "make serve       preview the website from docs/ at http://localhost:8000/"
 	@echo "make release-images  dist/: upgrade image (keeps WiFi + settings) and full image (fresh install)"
+	@echo "make site-images firmware for the website's Flash page: docs/firmware/ and its manifest (tools/site_images.py)"
 
 test: test-native test-js test-py
 
@@ -24,6 +25,7 @@ test-js:
 
 test-py:
 	python3 -m unittest discover -s tests/py
+	python3 tools/site_images.py --check
 
 test-hw:
 	python3 -m unittest discover -s tests/hw -v
@@ -57,6 +59,11 @@ release-images:
 	python3 tools/notices.py dist/firebrat-v$(VERSION)-LICENSES.txt
 	cd dist && shasum -a 256 firebrat-v$(VERSION)-t-display-s3-upgrade.bin firebrat-v$(VERSION)-t-display-s3-full.bin firebrat-v$(VERSION)-LICENSES.txt > firebrat-v$(VERSION)-SHA256SUMS.txt
 	@cat dist/firebrat-v$(VERSION)-SHA256SUMS.txt
+
+# The Flash page's image: the same full image as the release's, for the boards Firebrat has run on.
+site-images:
+	pio run -e t-display-s3
+	python3 tools/site_images.py
 
 version:
 	python3 tools/version.py

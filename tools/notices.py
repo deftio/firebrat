@@ -19,6 +19,8 @@ LIBDEPS = ".pio/libdeps/t-display-s3"
 COMPONENTS = [
     ("bitwrench", "BSD-2-Clause", "firmware, website", ["lib/bitwrench/LICENSE.txt"]),
     ("quikdown", "BSD-2-Clause", "website", ["docs/vendor/quikdown-LICENSE.txt"]),
+    ("esptool-js", "Apache-2.0", "website (the Flash page)", ["docs/vendor/esptool-js-0.7.1/LICENSE"]),
+    ("pako", "MIT and Zlib", "website (the Flash page, used by esptool-js)", ["docs/vendor/pako-2.1.0/LICENSE"]),
     ("xelp", "BSD-2-Clause", "firmware", [LIBDEPS + "/xelp/LICENSE.txt"]),
     ("Adafruit_MLX90640", "BSD-3-Clause (Adafruit) and Apache-2.0 (Melexis driver)", "firmware",
      ["lib/Adafruit_MLX90640/license.txt", "lib/Adafruit_MLX90640/LICENSE"]),

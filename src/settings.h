@@ -21,6 +21,7 @@ struct Settings {
   bool rangeAuto = true;
   float rangeLo = 20.0f;
   float rangeHi = 35.0f;
+  bool unitF = false;       // show temperatures in F (screen, web, Bluetooth, USB views); data stays in C
   int8_t sda = -1;          // -1 = use defaults / auto-probe
   int8_t scl = -1;
 };

@@ -42,6 +42,8 @@ def versions():
         raise SystemExit("deps_snapshot: vendored bitwrench copies disagree: %r" % bw)
     bwv = next(iter(bw.values()))
     qd = grab("docs/vendor/quikdown.umd.min.js", r"@version (\d+\.\d+\.\d+)")
+    esptool = grab("docs/vendor/esptool-js-0.7.1/package.json", r'"version":\s*"([^"]+)"')
+    pako = grab("docs/vendor/pako-2.1.0/pako.esm.mjs", r"pako (\d+\.\d+\.\d+)")
     mlx = grab("lib/Adafruit_MLX90640/library.json", r'"version":\s*"([^"]+)"')
     busio = grab("lib/Adafruit_MLX90640/library.json", r'"name":\s*"Adafruit BusIO",\s*"version":\s*"([^"]+)"')
 
@@ -56,6 +58,8 @@ def versions():
     out = {
         "bitwrench": (bwv, "pkg:npm/bitwrench@%s" % bwv, "vendored"),
         "quikdown": (qd, "pkg:npm/quikdown@%s" % qd, "vendored"),
+        "esptool-js": (esptool, "pkg:npm/esptool-js@%s" % esptool, "vendored"),
+        "pako": (pako, "pkg:npm/pako@%s" % pako, "vendored"),
         "Adafruit_MLX90640": (mlx, "pkg:github/adafruit/Adafruit_MLX90640@%s" % mlx, "vendored"),
         # fetched at build time: the vendored MLX90640 manifest pins it
         "Adafruit_BusIO": (busio, "pkg:github/adafruit/Adafruit_BusIO@%s" % busio, "platformio.ini"),

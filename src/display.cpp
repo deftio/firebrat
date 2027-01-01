@@ -177,10 +177,10 @@ static void drawImage(const ThermalFrame& f) {
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(TFT_LIGHTGREY);
   canvas.setCursor(bx, by + 10);
-  canvas.printf("%.0f", lo);
+  canvas.printf("%.0f", tempIn(lo, settings.unitF));
   canvas.setTextDatum(top_right);
   char s[12];
-  snprintf(s, sizeof s, "%.0f%s", hi, settings.rangeAuto ? "" : "*");
+  snprintf(s, sizeof s, "%.0f%s", tempIn(hi, settings.unitF), settings.rangeAuto ? "" : "*");
   canvas.drawString(s, bx + bw, by + 10);
   canvas.setTextDatum(top_left);
 }
@@ -192,16 +192,16 @@ static void readout(int y, const char* label, float v, uint16_t color) {
   canvas.setFont(&fonts::Font4);
   canvas.setTextColor(color);
   char s[16];
-  snprintf(s, sizeof s, "%.1f", v);
+  snprintf(s, sizeof s, "%.1f", tempIn(v, settings.unitF));
   canvas.drawString(s, SIDE_X, y + 9);
 }
 
 static void drawSide(const ThermalFrame& f, bool haveFrame) {
   canvas.fillRect(SIDE_X - 4, 0, SIDE_W + 4, 170, TFT_BLACK);
   if (haveFrame) {
-    readout(0, "MAX C", f.tmax, 0xFB00);
+    readout(0, settings.unitF ? "MAX F" : "MAX C", f.tmax, 0xFB00);
     readout(38, "CENTER", f.tcenter, TFT_WHITE);
-    readout(76, "MIN C", f.tmin, 0x4D7F);
+    readout(76, settings.unitF ? "MIN F" : "MIN C", f.tmin, 0x4D7F);
   }
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(TFT_DARKGREY);

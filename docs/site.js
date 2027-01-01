@@ -167,6 +167,7 @@
     'button.fb_btn_outline': { background: 'transparent', color: 'var(--fb-text)', border: '1px solid var(--fb-border)' },
     'button.fb_btn_outline:hover': { borderColor: 'var(--fb-accent)' },
     'button.fb_btn:disabled': { opacity: 0.45, cursor: 'not-allowed' },
+    '.fb_btn[hidden]': { display: 'none' },   // .fb_btn's inline-flex would otherwise override the hidden attribute
     '.fb_cam .fb_topbar': { display: 'none' },
     '.fb_placeholder': { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px',
       padding: '44px 20px', borderRadius: '8px', border: '1px dashed var(--fb-border)', background: 'var(--fb-surface)', color: 'var(--fb-muted)' },
@@ -177,6 +178,14 @@
     '.fb_nets button': { display: 'flex', justifyContent: 'space-between', textAlign: 'left' },
     '.fb_status': { fontFamily: mono, fontSize: '13px', whiteSpace: 'pre-wrap', color: 'var(--fb-muted)' },
     '.fb_go': { fontSize: '16px', fontWeight: 600 },
+    // ---- Flash page ----
+    '.fb_field select': { width: '100%', boxSizing: 'border-box' },
+    '.fb_check': { display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0' },
+    '.fb_progress': { height: '6px', borderRadius: '3px', background: 'var(--fb-surface)', border: '1px solid var(--fb-border)', overflow: 'hidden', margin: '12px 0 8px' },
+    '.fb_progress_bar': { height: '100%', width: '0%', background: 'var(--fb-accent)', transition: 'width .2s' },
+    '.fb_log': { height: '200px', overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: mono, fontSize: '12px',
+      padding: '8px 10px', margin: '10px 0 0', borderRadius: '6px', background: 'var(--fb-surface)', border: '1px solid var(--fb-border)' },
+    '#fl-info': { overflowWrap: 'anywhere' },
     '.fb_404': { padding: '48px 24px' },
 
     // ---- docs page (README rendered by quikdown) ----

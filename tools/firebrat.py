@@ -179,7 +179,7 @@ def cmd_snap(a):
 
 
 FRAME_RE = re.compile(r"'name':'thermal','args':\[\{'w':(\d+),'h':(\d+),'seq':(\d+),'pal':'(\w+)','interp':'(\w+)',"
-                      r"'lo':([-\d.]+),'hi':([-\d.]+),'px':'([^']+)'")
+                      r"'lo':([-\d.]+),'hi':([-\d.]+),(?:'unit':'[CF]',)?'px':'([^']+)'")   # unit: v0.1.8 on
 
 
 def cmd_record(a):

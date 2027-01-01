@@ -225,12 +225,12 @@ void base64Append(const uint8_t* in, size_t n, std::string& out) {
 }
 
 std::string frameCall(const float* t, int w, int h, uint32_t seq, const char* pal, const char* interp,
-                      float lo, float hi, bool compact) {
-  char head[260];
+                      float lo, float hi, bool compact, char unit) {
+  char head[280];
   int n = snprintf(head, sizeof head,
                    "r{'v':1,'type':'call','name':'thermal','args':[{'w':%d,'h':%d,'seq':%lu,'pal':'%s',"
-                   "'interp':'%s','lo':%.2f,'hi':%.2f,",
-                   w, h, (unsigned long)seq, pal, interp, lo, hi);
+                   "'interp':'%s','lo':%.2f,'hi':%.2f,'unit':'%c',",
+                   w, h, (unsigned long)seq, pal, interp, lo, hi, unit == 'F' ? 'F' : 'C');
   std::string call(head, n > 0 ? (size_t)n : 0);
   const int count = w * h;
   if (compact) {

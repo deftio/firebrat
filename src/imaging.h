@@ -79,12 +79,21 @@ void robustSpan(const float* t, int n, float& lo, float& hi);
 struct RangeFollow { float lo = 0, hi = 0; bool movingLo = false, movingHi = false, primed = false; };
 void followRange(RangeFollow& r, float lo, float hi, float dtSeconds);
 
+// ---------------- display units ----------------
+// Temperatures are degrees C everywhere in the data (frames, CSV, recordings,
+// the console's `frame`/`snap`/`range`); only the numbers people read are shown
+// in the chosen unit. A temperature converts with the offset, a difference
+// (noise, the motion threshold) without it.
+inline float tempIn(float c, bool fahrenheit) { return fahrenheit ? c * 1.8f + 32.0f : c; }
+inline float deltaIn(float dc, bool fahrenheit) { return fahrenheit ? dc * 1.8f : dc; }
+
 // ---------------- frame encoding (bwserve `call thermal`) ----------------
 void base64Append(const uint8_t* in, size_t n, std::string& out);
 
 // The `call` op that hands one frame to the page's `thermal` remote, in the
 // relaxed (r-prefixed, single-quoted) form. Full: 'px' = base64 int16
 // centi-degrees, little-endian. Compact (Bluetooth): 'q' = base64 uint8 steps
-// between 'qlo' and 'qhi'.
+// between 'qlo' and 'qhi'. Values stay degrees C; 'unit' ('C' or 'F') is how
+// the page shows them (hover read-out, snapshot captions).
 std::string frameCall(const float* t, int w, int h, uint32_t seq, const char* pal, const char* interp,
-                      float lo, float hi, bool compact);
+                      float lo, float hi, bool compact, char unit = 'C');

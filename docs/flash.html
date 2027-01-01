@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" class="bw_theme_alt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flash Firebrat onto an ESP32-S3 from the browser (Web Serial)</title>
+<meta name="description" content="Install or update the Firebrat firmware on a LilyGO T-Display-S3 from Chrome or Edge over USB (Web Serial), keeping its WiFi and settings. No tools to install.">
+<link rel="canonical" href="https://deftio.github.io/firebrat/flash.html">
+<meta name="robots" content="index,follow">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0c10">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Firebrat">
+<meta property="og:title" content="Flash Firebrat from the browser">
+<meta property="og:description" content="Install or update the Firebrat firmware on a LilyGO T-Display-S3 from Chrome or Edge over USB (Web Serial), keeping its WiFi and settings. No tools to install.">
+<meta property="og:url" content="https://deftio.github.io/firebrat/flash.html">
+<meta property="og:image" content="https://deftio.github.io/firebrat/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Firebrat logo next to a thermal image of a hand">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Flash Firebrat from the browser">
+<meta name="twitter:description" content="Install or update the Firebrat firmware on a LilyGO T-Display-S3 from Chrome or Edge over USB (Web Serial), keeping its WiFi and settings. No tools to install.">
+<meta name="twitter:image" content="https://deftio.github.io/firebrat/img/og.png">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Flash Firebrat", "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Any", "browserRequirements": "Requires Web Serial (Chrome or Edge on a desktop or laptop)", "description": "Install or update the Firebrat thermal camera firmware over USB from the browser, keeping saved WiFi and settings.",
+ "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "isAccessibleForFree": true}
+</script>
+<script src="vendor/bitwrench.umd.min.js"></script>
+<script src="site.js"></script>
+<script type="importmap">{ "imports": { "pako": "./vendor/pako-2.1.0/pako.esm.mjs", "atob-lite": "./atob-lite.js" } }</script>
+<script type="module" src="flash.js"></script>
+<script data-goatcounter="https://deftio.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js"
+        crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
+</head>
+<body>
+
+<header class="fb_topnav">
+  <nav class="fb_topnav_in" aria-label="Main">
+    <a href="./" class="fb_logo" aria-label="Firebrat home"><img src="img/logo.svg" width="26" height="26" alt="">Firebrat<span class="fb_ver">v0.1.8</span></a>
+    <div class="fb_tabs">
+      <a href="./" class="fb_tab">Home</a>
+      <a href="camera.html" class="fb_tab">Live camera</a>
+      <a href="setup.html" class="fb_tab">WiFi setup</a>
+      <a href="flash.html" class="fb_tab fb_active" aria-current="page">Flash</a>
+      <a href="how-it-works.html" class="fb_tab">How it works</a>
+      <a href="docs.html" class="fb_tab">Docs</a>
+    </div>
+    <div class="fb_topnav_right">
+      <a href="https://github.com/deftio/firebrat" class="fb_icon_btn" title="Source on GitHub" aria-label="Source on GitHub"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+      <button type="button" class="fb_icon_btn bw_act_theme" title="Light or dark" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </div>
+  </nav>
+</header>
+
+<div class="fb_pagehead">
+  <div class="fb_pagehead_in">
+    <h1>Flash Firebrat</h1>
+    <p>Install Firebrat on a camera, or update it, straight from this page over USB: plug it in, flash, and watch it start. Chrome or Edge on a desktop or laptop; nothing to install. The camera's saved WiFi and settings are kept unless you choose otherwise.</p>
+  </div>
+</div>
+
+<main class="fb_main">
+  <div id="fl-unsupported" class="fb_note" hidden>This browser has no Web Serial, which flashing needs. Use Chrome or Edge on a desktop or laptop (not on phones, Safari or Firefox), or flash with PlatformIO: <code>pio run -e t-display-s3 -t upload</code>.</div>
+
+  <div class="fb_grid2">
+    <section class="fb_card" aria-labelledby="fl-img-h">
+      <div class="fb_card_head"><h2 id="fl-img-h">1. The firmware</h2></div>
+      <div class="fb_card_body">
+        <div id="fl-published"></div>
+        <label class="fb_field" for="fl-file"><span>Or a firmware file: <code>firebrat-v&lt;version&gt;-t-display-s3-full.bin</code> or <code>-upgrade.bin</code> from a <a href="https://github.com/deftio/firebrat/releases">release</a>, or <code>.pio/build/&lt;env&gt;/firmware.bin</code> from your own build</span>
+          <span id="fl-file-ui"></span></label>
+        <div id="fl-info" class="fb_status" role="status"></div>
+        <p class="fb_small fb_muted">The list above has only the boards Firebrat has been run on, and the page checks each download against the site's SHA-256. With a file of your own, compare the SHA-256 above with the release's <code>SHA256SUMS.txt</code>. Other ESP32-S3 boards run the <code>esp32s3-headless</code> build: build it with PlatformIO and choose its <code>firmware.bin</code> here.</p>
+      </div>
+    </section>
+
+    <section class="fb_card" aria-labelledby="fl-go-h">
+      <div class="fb_card_head"><h2 id="fl-go-h">2. Flash it</h2></div>
+      <div class="fb_card_body">
+        <label class="fb_check"><span id="fl-keep-ui"></span> Keep the camera's settings (saved WiFi, name, palette and other settings)</label>
+        <p class="fb_small fb_muted">Untick for a clean install: the whole flash is erased first, and the camera starts as new, with its Bluetooth WiFi setup open.</p>
+        <div id="fl-go-ui" class="fb_connect"></div>
+        <div class="fb_progress" aria-hidden="true"><div id="fl-bar" class="fb_progress_bar"></div></div>
+        <div id="fl-msg" class="fb_status" role="status"></div>
+        <pre id="fl-log" class="fb_log" aria-label="Flasher log"></pre>
+      </div>
+    </section>
+  </div>
+
+  <section class="fb_card" aria-labelledby="fl-help-h">
+    <div class="fb_card_head"><h2 id="fl-help-h">If it does not connect</h2></div>
+    <div class="fb_card_body">
+      <ul>
+        <li><b>Close anything else using the port</b>: the <a href="camera.html">Live camera</a> page's USB view, <code>pio device monitor</code>, <code>tools/firebrat.py</code>, another tab. Only one program can hold it.</li>
+        <li><b>Use a data cable</b>, plugged straight into the camera's USB-C port. Many cables carry power only: if the browser's list shows no port, try another cable first.</li>
+        <li><b>In the port list</b>, the T-Display-S3 shows as <i>USB JTAG/serial debug unit</i> (the ESP32-S3's own USB).</li>
+        <li><b>Put the board in download mode by hand</b>: hold BOOT, press and release RST (or plug in the cable), then let go of BOOT, and try again. A board running other firmware, or one that crashes at start, can need this the first time. After flashing, press RST (or unplug and plug in) to start Firebrat.</li>
+        <li><b>Linux:</b> your user needs access to serial ports (the <code>dialout</code> or <code>uucp</code> group).</li>
+      </ul>
+      <h3>After flashing</h3>
+      <p>The camera restarts and shows the heat map on its screen. A new camera, or one flashed clean, has no WiFi yet: give it your network on the <a href="setup.html">WiFi setup</a> page (Bluetooth), or at the USB console. Watch it right away over USB on the <a href="camera.html">Live camera</a> page. <code>status</code> on the console shows the version.</p>
+      <h3>What this page does</h3>
+      <p>It uses Espressif's <a href="https://github.com/espressif/esptool-js">esptool-js</a> (Apache-2.0), the browser version of the esptool that PlatformIO uses, served from this site. It writes the bootloader, the partition table and the app, as <code>pio run -t upload</code> does, and skips the settings area (<code>0x9000</code>-<code>0xdfff</code>) unless you asked for a clean install. Nothing is sent anywhere but to the camera.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="fb_footer">
+  <div class="fb_footer_in">
+    <span><img src="img/logo.svg" width="18" height="18" alt=""> Firebrat v0.1.8 · BSD-2-Clause · built with <a href="https://github.com/deftio/bitwrench">bitwrench.js</a></span>
+    <nav class="fb_footer_links" aria-label="Footer">
+      <a href="./">Home</a><a href="camera.html">Live camera</a><a href="setup.html">WiFi setup</a><a href="flash.html">Flash</a><a href="how-it-works.html">How it works</a><a href="docs.html">Docs</a><a href="https://github.com/deftio/firebrat">GitHub</a><a href="llms.txt">llms.txt</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

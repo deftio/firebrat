@@ -30,8 +30,8 @@ def root():
 
 
 ROOT = root()
-PAGES = ["docs/index.html", "docs/camera.html", "docs/setup.html", "docs/how-it-works.html", "docs/docs.html",
-         "docs/404.html"]
+PAGES = ["docs/index.html", "docs/camera.html", "docs/setup.html", "docs/flash.html", "docs/how-it-works.html",
+         "docs/docs.html", "docs/404.html"]
 # (file, [patterns]); each pattern has two groups around the version: before and after.
 TARGETS = [(p, [r'(class="fb_ver">v)%s(<)' % V, r"(Firebrat v)%s( ·)" % V, r'("version": ")%s(")' % V])
            for p in PAGES] + [

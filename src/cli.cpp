@@ -195,6 +195,12 @@ static void cmdFlip(XelpArduino& c, int argc, const char** argv) {
   c.printf("flip h=%d v=%d\n", settings.flipH, settings.flipV);
 }
 
+static void cmdUnits(XelpArduino& c, int argc, const char** argv) {
+  if (argc == 2 && (is(argv[1], "c") || is(argv[1], "f"))) { settings.unitF = is(argv[1], "f"); changed(); }
+  else if (argc != 1) { c.println("units c | units f"); return; }
+  c.printf("units: %s (shown on the screen and in the live views; data and commands stay in C)\n", settings.unitF ? "F" : "C");
+}
+
 static void printGrid(Print& o, const ThermalFrame& f) {
   for (int y = 0; y < MLX_H; y++) {
     for (int x = 0; x < MLX_W; x++) o.printf(x ? ",%.2f" : "%.2f", f.t[y * MLX_W + x]);
@@ -304,6 +310,7 @@ XELP_CMD_TABLE(kCommands,
     XELP_CMD(cmdRate, "rate", "[1|2|4|8|16]  full frames per second"),
     XELP_CMD(cmdRange, "range", "auto | <lo> <hi>  colour range in C"),
     XELP_CMD(cmdFlip, "flip", "h | v  mirror the image"),
+    XELP_CMD(cmdUnits, "units", "[c|f]  temperatures shown in C or F"),
     XELP_CMD(cmdSnap, "snap", "[csv]  one snapshot: SNAP:{json} (see tools/firebrat.py)"),
     XELP_CMD(cmdFrame, "frame", "current 32x24 frame as CSV (C)"),
     XELP_CMD(cmdUi, "ui", "print the UI messages a browser receives"),

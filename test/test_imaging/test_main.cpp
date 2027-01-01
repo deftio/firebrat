@@ -336,6 +336,25 @@ static void test_compact_frame_roundtrip() {
   TEST_ASSERT_TRUE(m.size() < 1200);   // about 1 KB: what makes Bluetooth viable
 }
 
+static void test_units() {
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 32.0f, tempIn(0, true));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 212.0f, tempIn(100, true));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, -40.0f, tempIn(-40, true));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 36.6f, tempIn(36.6f, false));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 4.5f, deltaIn(2.5f, true));   // a difference has no offset
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.5f, deltaIn(2.5f, false));
+}
+
+static void test_frame_carries_unit_and_stays_celsius() {
+  float t[N];
+  fill_scene(t);
+  TEST_ASSERT_EQUAL_STRING("C", field(frameCall(t, W, H, 1, "iron", "bicubic", 22, 30, false), "unit").c_str());
+  std::string m = frameCall(t, W, H, 1, "iron", "bicubic", 22, 30, false, 'F');
+  TEST_ASSERT_EQUAL_STRING("F", field(m, "unit").c_str());
+  TEST_ASSERT_EQUAL_STRING("22.00", field(m, "lo").c_str());   // values are still degrees C
+  TEST_ASSERT_EQUAL_STRING("F", field(frameCall(t, W, H, 1, "iron", "bicubic", 22, 30, true, 'F'), "unit").c_str());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_names);
@@ -363,5 +382,7 @@ int main(int, char**) {
   RUN_TEST(test_base64_vectors);
   RUN_TEST(test_full_frame_roundtrip);
   RUN_TEST(test_compact_frame_roundtrip);
+  RUN_TEST(test_units);
+  RUN_TEST(test_frame_carries_unit_and_stays_celsius);
   return UNITY_END();
 }
